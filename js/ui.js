@@ -722,6 +722,7 @@ const HELP_HTML = `
     <li>Treffer beschädigen den Rumpf und das System im getroffenen Raum. Crew repariert Systeme, löscht Feuer und flickt Breschen im eigenen Raum automatisch.</li>
     <li>Besetzte Stationen (Cockpit, Antrieb, Waffen, Schilde) geben Boni. Ohne Pilot im Cockpit: kein Ausweichen und kein FTL!</li>
     <li>Tötest du die gesamte feindliche Crew (per Teleporter), kaperst du das Schiff – mit besserer Beute.</li>
+    <li>Verteidiger kämpfen auf dem eigenen Schiff 30 % stärker (Heimvorteil). Schicke mehrere Crewmitglieder gleichzeitig gegen Enterer.</li>
     <li>Ist der FTL-Antrieb geladen, kannst du jederzeit aus einem Kampf fliehen.</li>
   </ul>
   <h3>Völker</h3><ul>${Object.values(RACES).map(r => `<li><b style="color:${r.color}">${r.name}</b>: ${r.desc}</li>`).join('')}</ul>

@@ -11,7 +11,7 @@ const RACES = {
     desc: 'Anpassungsfähig. Lernen alle Fertigkeiten 50 % schneller.'
   },
   kryll: {
-    name: 'Kryll', color: '#8fd14f', hp: 100, speed: 1.35, repair: 0.6, combat: 1.5, xp: 1, price: 55,
+    name: 'Kryll', color: '#8fd14f', hp: 100, speed: 1.35, repair: 0.6, combat: 1.4, xp: 1, price: 55,
     desc: 'Insektoide Krieger. Schnell und brutal im Nahkampf, aber miserable Techniker.'
   },
   sylphe: {
@@ -27,8 +27,8 @@ const RACES = {
     desc: 'Lebender Fels. Sehr robust und immun gegen Feuer, aber langsam.'
   },
   mechanoid: {
-    name: 'Mechanoid', color: '#9ab8e0', hp: 110, speed: 0.9, repair: 2.0, combat: 0.9, xp: 0.5, noO2: true, price: 50,
-    desc: 'Roboter. Brauchen keinen Sauerstoff und reparieren doppelt so schnell, lernen aber langsam.'
+    name: 'Mechanoid', color: '#9ab8e0', hp: 110, speed: 0.9, repair: 2.0, combat: 0.9, xp: 0.5, noO2: true, regen: 0.4, price: 50,
+    desc: 'Roboter. Brauchen keinen Sauerstoff, reparieren doppelt so schnell und sich selbst langsam, lernen aber langsam.'
   },
 };
 const BASE_RACES = ['mensch', 'kryll', 'sylphe'];
@@ -58,7 +58,7 @@ const SKILLS = {
 };
 
 const SYSTEMS = {
-  shields:    { name: 'Schilde',        icon: '🛡️', max: 8, base: 34, mann: true,  powered: true,  desc: 'Je 2 Energie = 1 Schildschicht. Blockt Laser, Splitter und Ionen.' },
+  shields:    { name: 'Schilde',        icon: '🛡️', max: 8, base: 28, mann: true,  powered: true,  desc: 'Je 2 Energie = 1 Schildschicht. Blockt Laser, Splitter und Ionen.' },
   engines:    { name: 'Antrieb',        icon: '🔥', max: 8, base: 18, mann: true,  powered: true,  desc: 'Erhöht Ausweichchance und FTL-Ladegeschwindigkeit.' },
   weapons:    { name: 'Waffen',         icon: '⚔️', max: 8, base: 32, mann: true,  powered: true,  desc: 'Kapazität für Waffen. Besetzt: Waffen laden schneller.' },
   oxygen:     { name: 'Sauerstoff',     icon: '💨', max: 3, base: 25, mann: false, powered: true,  desc: 'Füllt den Sauerstoff an Bord nach.' },
@@ -71,20 +71,20 @@ const SYSTEMS = {
 const SYS_ORDER = ['shields', 'engines', 'weapons', 'oxygen', 'medbay', 'teleporter', 'cloak', 'pilot', 'sensors'];
 const ENGINE_EVADE = [0, 5, 10, 15, 20, 25, 28, 31, 35];
 
-function upgradeCost(key, lvl) { return Math.round(SYSTEMS[key].base * (0.6 + lvl * 0.45)); }
-function reactorCost(r) { return 22 + r * 3; }
+function upgradeCost(key, lvl) { return Math.round(SYSTEMS[key].base * (0.5 + lvl * 0.4)); }
+function reactorCost(r) { return 18 + r * 2; }
 
 // type: laser | ion | missile | beam | flak
 const WEAPONS = {
-  pulse1:  { name: 'Pulslaser I',      type: 'laser',   power: 1, charge: 10, shots: 2, dmg: 1, price: 40, tier: 1 },
+  pulse1:  { name: 'Pulslaser I',      type: 'laser',   power: 1, charge: 9, shots: 2, dmg: 1, price: 40, tier: 1 },
   heavy:   { name: 'Schwerer Laser',   type: 'laser',   power: 1, charge: 9,  shots: 1, dmg: 2, fire: 0.1, price: 50, tier: 1 },
   ion1:    { name: 'Ionenstoß',        type: 'ion',     power: 1, charge: 8,  shots: 1, dmg: 1, price: 35, tier: 1 },
   dart:    { name: 'Pfeilrakete',      type: 'missile', power: 1, charge: 9,  shots: 1, dmg: 2, breach: 0.15, price: 40, tier: 1 },
-  beam1:   { name: 'Fokusstrahl',      type: 'beam',    power: 1, charge: 12, dmg: 1, price: 30, tier: 1 },
+  beam1:   { name: 'Fokusstrahl',      type: 'beam',    power: 1, charge: 12, dmg: 2, price: 30, tier: 1 },
   pulse2:  { name: 'Pulslaser II',     type: 'laser',   power: 2, charge: 12, shots: 3, dmg: 1, price: 65, tier: 2 },
   flak:    { name: 'Splitterkanone',   type: 'flak',    power: 2, charge: 14, shots: 3, dmg: 1, price: 65, tier: 2 },
   incend:  { name: 'Brandrakete',      type: 'missile', power: 2, charge: 14, shots: 1, dmg: 2, fire: 0.8, price: 55, tier: 2 },
-  beam2:   { name: 'Lanzenstrahl',     type: 'beam',    power: 3, charge: 17, dmg: 3, fire: 0.25, price: 85, tier: 3 },
+  beam2:   { name: 'Lanzenstrahl',     type: 'beam',    power: 3, charge: 17, dmg: 4, fire: 0.25, price: 85, tier: 3 },
   burst:   { name: 'Salvenlaser',      type: 'laser',   power: 3, charge: 13, shots: 4, dmg: 1, price: 90, tier: 3 },
   heavy2:  { name: 'Schwerer Laser II',type: 'laser',   power: 2, charge: 13, shots: 2, dmg: 2, fire: 0.15, price: 85, tier: 3 },
   ion2:    { name: 'Ionenhammer',      type: 'ion',     power: 3, charge: 12, shots: 2, dmg: 1, price: 70, tier: 2 },
@@ -180,10 +180,10 @@ const LAYOUTS = {
 // ---------- Spielerschiffe ----------
 const PLAYER_SHIPS = {
   aurora: {
-    name: 'Aurora', cls: 'Forschungskreuzer', layout: 'A', color: '#4f7fd6', hull: 30, reactor: 8, cost: 0,
+    name: 'Aurora', cls: 'Forschungskreuzer', layout: 'A', color: '#4f7fd6', hull: 32, reactor: 9, cost: 0,
     systems: { shields: 2, engines: 2, weapons: 3, oxygen: 1, medbay: 1, pilot: 1, sensors: 1 },
-    weapons: ['pulse1', 'dart'], crew: [['mensch', 'pilot'], ['mensch', 'engines'], ['kryll', 'weapons']],
-    missiles: 8, fuel: 16, scrap: 30, desc: 'Ausgewogenes Allzweckschiff mit Laser und Raketen.'
+    weapons: ['pulse2', 'dart'], crew: [['mensch', 'pilot'], ['mensch', 'engines'], ['kryll', 'weapons']],
+    missiles: 8, fuel: 16, scrap: 50, desc: 'Ausgewogenes Allzweckschiff mit Laser und Raketen.'
   },
   bastion: {
     name: 'Bastion', cls: 'Schwerer Geleitkreuzer', layout: 'B', color: '#8a96a0', hull: 34, reactor: 9, cost: 120,
@@ -192,16 +192,16 @@ const PLAYER_SHIPS = {
     missiles: 4, fuel: 16, scrap: 35, desc: 'Zwei Schildschichten ab Start und eine felsenfeste Golemiten-Crew – aber nur leichte Bewaffnung und langsame Triebwerke.'
   },
   hammer: {
-    name: 'Hammer', cls: 'Raketenfregatte', layout: 'A', color: '#c0603a', hull: 28, reactor: 9, cost: 150,
+    name: 'Hammer', cls: 'Raketenfregatte', layout: 'A', color: '#c0603a', hull: 28, reactor: 10, cost: 150,
     systems: { shields: 2, engines: 2, weapons: 4, oxygen: 1, medbay: 1, pilot: 1, sensors: 1 },
-    weapons: ['dart', 'incend'], crew: [['mensch', 'pilot'], ['mechanoid', 'engines'], ['mensch', 'weapons']],
-    missiles: 18, fuel: 14, scrap: 15, desc: 'Viele Raketen, die Schilde ignorieren. Ohne Munition ist sie aber zahnlos.'
+    weapons: ['dart', 'incend', 'pulse1'], crew: [['mensch', 'pilot'], ['mechanoid', 'engines'], ['mensch', 'weapons']],
+    missiles: 18, fuel: 14, scrap: 15, desc: 'Viele Raketen, die Schilde ignorieren – plus ein leichter Laser als Reserve.'
   },
   konstrukt: {
     name: 'Konstrukt', cls: 'Automatenschiff', layout: 'B', color: '#6ca0b8', hull: 30, reactor: 8, cost: 180,
     systems: { shields: 2, engines: 2, weapons: 3, pilot: 2, sensors: 2 },
-    weapons: ['ion1', 'heavy'], crew: [['mechanoid', 'pilot'], ['mechanoid', 'weapons']],
-    missiles: 6, fuel: 16, scrap: 40, desc: 'Kein Sauerstoff, keine Krankenstation – nur zwei Mechanoiden. Autopilot ab Start.'
+    weapons: ['ion1', 'heavy', 'pulse1'], crew: [['mechanoid', 'pilot'], ['mechanoid', 'weapons'], ['mechanoid', 'engines']],
+    missiles: 6, fuel: 16, scrap: 40, desc: 'Kein Sauerstoff, keine Krankenstation – nur Mechanoiden an Bord. Autopilot ab Start.'
   },
   phantom: {
     name: 'Phantom', cls: 'Tarnfregatte', layout: 'B', color: '#7a5fc0', hull: 26, reactor: 10, cost: 200,
@@ -210,10 +210,10 @@ const PLAYER_SHIPS = {
     missiles: 4, fuel: 16, scrap: 20, desc: 'Tarnfeld und schnelle Triebwerke. Schlag zu und verschwinde.'
   },
   schwarm: {
-    name: 'Schwarmträger', cls: 'Enterschiff', layout: 'A', color: '#7fae3a', hull: 28, reactor: 9, cost: 220,
+    name: 'Schwarmträger', cls: 'Enterschiff', layout: 'A', color: '#7fae3a', hull: 30, reactor: 9, cost: 220,
     systems: { shields: 2, engines: 2, weapons: 2, oxygen: 1, medbay: 1, pilot: 1, sensors: 1, teleporter: 1 },
     weapons: ['ion1', 'pulse1'], crew: [['kryll', 'pilot'], ['kryll', 'teleporter'], ['kryll', 'teleporter'], ['mensch', 'weapons']],
-    missiles: 4, fuel: 16, scrap: 20, desc: 'Teleporter und drei Kryll-Krieger. Kapere Schiffe, statt sie zu zerstören.'
+    missiles: 4, fuel: 16, scrap: 40, desc: 'Teleporter und drei Kryll-Krieger. Kapere Schiffe, statt sie zu zerstören.'
   },
 };
 

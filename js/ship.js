@@ -357,7 +357,7 @@ class Ship {
 
     // Sauerstoff
     const o2 = this.eff('oxygen');
-    let rate = o2 > 0 ? o2 * 2.5 : -1.2;
+    let rate = o2 > 0 ? o2 * 2.5 : -0.8;
     for (const r of this.rooms) {
       if (r.breach > 0) rate -= 3.5;
       if (r.fire > 0) rate -= 0.5;
@@ -511,7 +511,7 @@ function updateCrew(c, dt) {
   }
 
   // Sauerstoff
-  if (!c.R.noO2 && ship.oxygen < 20) c.hurt((20 - ship.oxygen) / 20 * 7 * dt, 'o2');
+  if (!c.R.noO2 && ship.oxygen < 15) c.hurt((15 - ship.oxygen) / 15 * 5 * dt, 'o2');
   if (c.dead) return;
   // Regeneration & Heilung
   if (c.R.regen) c.hp = Math.min(c.maxHp, c.hp + c.R.regen * dt);
@@ -535,7 +535,8 @@ function crewAct(c, dt) {
   if (hostiles.length) {
     c.action = 'fight';
     if (!c.target || c.target.dead || !hostiles.includes(c.target)) c.target = pick(hostiles);
-    const dps = 9 * c.R.combat * (1 + 0.2 * c.skill('combat'));
+    // Heimvorteil: Verteidiger auf dem eigenen Schiff kämpfen 30 % stärker
+    const dps = 7 * c.R.combat * (1 + 0.2 * c.skill('combat')) * (c.side === ship.side ? 1.3 : 1);
     c.target.hurt(dps * dt, c);
     if (c.target.dead) c.addXp('combat', 2);
     else if (Math.random() < dt * 0.25) c.addXp('combat', 1);

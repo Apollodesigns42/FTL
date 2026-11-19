@@ -111,6 +111,7 @@ function startCombat(enemy, opts) {
   enemy.initialCrew = game.crew.filter(c => c.side === 'enemy' && c.ship === enemy).length;
   if (opts.elite) enemy.elite = true;
   game.inCombat = true;
+  enemy.teleCd = 15; // erster Enterversuch frühestens nach 15 s
   game.player.ftl = 0;
   game.player.cloakT = 0;
   game.pendingReward = null;
@@ -169,7 +170,7 @@ function showReward(r) {
   let title = 'Sieg!', text = '';
   const fx = {};
   const s = game.sector;
-  const base = randInt(10, 18) + s * 6;
+  const base = randInt(15, 24) + s * 9;
   if (r.kind === 'fled') {
     title = 'Gegner entkommen';
     text = 'Das feindliche Schiff ist in den Hyperraum gesprungen.';
@@ -181,7 +182,7 @@ function showReward(r) {
     const mult = r.kind === 'captured' ? 1.5 : 1;
     fx.scrap = Math.round(base * mult * (e && e.elite ? 0.6 : 1));
     if (chance(0.55)) fx.fuel = randInt(1, 2) + (r.kind === 'captured' ? 1 : 0);
-    if (chance(0.45)) fx.missiles = randInt(1, 3);
+    if (chance(0.55)) fx.missiles = randInt(1, 3);
     if (chance(r.kind === 'captured' ? 0.3 : 0.12)) fx.weapon = 'random';
     if (chance(r.kind === 'captured' ? 0.3 : 0.03) || (e && e.opts && e.opts.rewardCrew)) fx.crew = 'random';
     if (chance(0.04)) fx.module = 'random';
@@ -232,6 +233,7 @@ function step(dt) {
   for (const c of game.crew) crewAI(c, dt);
   p.update(dt, e);
   if (e) e.update(dt, p);
+  if (game.inCombat && !e) game.inCombat = false; // Absicherung gegen inkonsistenten Zustand
   if (e && game.inCombat) enemyShipAI(e, p, dt);
   updateProjectiles(dt);
   game.crew = game.crew.filter(c => !c.dead);

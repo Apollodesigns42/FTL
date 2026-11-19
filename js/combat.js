@@ -204,7 +204,7 @@ function enemyShipAI(ship, player, dt) {
   if (ship.has('teleporter') && ship.eff('teleporter') > 0 && ship.teleCd <= 0 && game.inCombat) {
     const home = game.crew.filter(c => !c.dead && c.side === 'enemy' && c.ship === ship && !c.moving &&
       !(ship.systems.pilot && c.room === ship.systems.pilot.room));
-    if (home.length >= 2 && game.crew.filter(c => !c.dead && c.side === 'enemy' && c.ship === ship).length >= 3) {
+    if (home.length >= 3 && game.crew.filter(c => !c.dead && c.side === 'enemy' && c.ship === ship).length >= 4) {
       const group = home.sort((a, b) => b.R.combat - a.R.combat).slice(0, 2);
       const rooms = player.rooms.filter(r => r.sys);
       const tr = pick(rooms).id;
@@ -219,7 +219,7 @@ function enemyShipAI(ship, player, dt) {
       }
       game.toast('Feindliche Enterer an Bord!', 'bad');
       Sfx.play('teleport');
-      ship.teleCd = 38;
+      ship.teleCd = 45;
     }
   }
   // Flucht
@@ -299,17 +299,17 @@ const WEAPON_POOLS = {
 function genEnemy(sector, opts) {
   opts = opts || {};
   const sec = SECTORS[Math.min(sector, SECTORS.length) - 1];
-  const s = sector + (opts.elite ? 1.5 : 0);
+  const s = sector + (opts.elite ? 1 : 0);
   const race = opts.race || pick(sec.races);
   const faction = opts.faction || sec.faction;
   const layout = s < 2.5 ? (chance(0.75) ? 'C' : pick(['A', 'B'])) : pick(['A', 'B', 'C']);
   const mirror = layout !== 'C';
 
-  let shields = s < 1.5 ? (chance(0.45) ? 0 : 2) : s < 3.5 ? 2 : s < 5 ? (chance(0.5) ? 4 : 2) : 4;
-  if (opts.elite) shields = Math.min(8, shields + 2);
+  let shields = s < 1.5 ? (chance(0.45) ? 0 : 2) : s < 3.5 ? 2 : s < 5.5 ? (chance(0.5) ? 4 : 2) : 4;
+  if (opts.elite) shields = Math.min(6, shields + 2);
   const engines = clamp(1 + Math.floor(s / 2) + randInt(0, 1), 1, 7);
-  const budget = clamp(1 + Math.floor(s * 0.6) + randInt(0, 1), 1, 8);
-  const tier = s < 2.5 ? 1 : s < 4.5 ? 2 : 3;
+  const budget = clamp(Math.floor(1 + (s - 1) * 0.55 + Math.random() * 1.2), 1, 8);
+  const tier = s < 2.5 ? 1 : s < 5 ? 2 : 3;
   const pool = WEAPON_POOLS[tier];
   const weapons = [];
   const maxW = s < 4 ? 3 : 4;
@@ -323,23 +323,23 @@ function genEnemy(sector, opts) {
   if (!weapons.length) weapons.push('pulse1');
   const systems = { shields, engines, weapons: Math.max(used, 1), oxygen: 1, pilot: s >= 4 ? 2 : 1, sensors: 1 };
   if (s >= 2 || chance(0.5)) systems.medbay = 1;
-  if (s >= 3 && chance(0.3)) systems.teleporter = 1;
+  if (s >= 3 && chance(0.2)) systems.teleporter = 1;
   if (s >= 4 && chance(0.25)) systems.cloak = 1;
   if (opts.teleporter) systems.teleporter = 1;
   const reactor = shields + engines + used + 1 + (systems.medbay || 0) + (systems.teleporter || 0) + (systems.cloak || 0);
-  const hull = Math.round(7 + s * 3.2 + randInt(0, 3) + (opts.elite ? 4 : 0));
+  const hull = Math.round(6 + s * 2.8 + randInt(0, 3) + (opts.elite ? 4 : 0));
   const hue = { Piraten: '#9a5a4a', Kryll: '#6c8a3a', Schmuggler: '#7a5a8a', Automaten: '#5a7080', 'Söldner': '#a0703a', Hegemonie: '#a03a3a' }[faction] || '#888';
 
   const ship = new Ship({
     side: 'enemy', name: opts.name || pick(ENEMY_NAMES[faction] || ENEMY_NAMES.Piraten), layout, mirror,
     systems, reactor, hull, weapons, color: hue, missiles: 4 + Math.floor(s * 2), facing: -1,
   });
-  ship.salvo = s >= 2 && chance(0.6);
+  ship.salvo = s >= 3 && chance(0.6);
   ship.canFlee = !opts.noFlee && chance(0.4);
   ship.faction = faction;
   const automated = faction === 'Automaten' && chance(0.6) && !opts.crewed;
   const nCrew = automated ? 0 : clamp(2 + Math.floor(s / 2) + randInt(0, 1), 1, 7);
-  spawnEnemyCrew(ship, nCrew, race === 'mechanoid' ? ['mechanoid'] : sec.races, Math.floor(s / 2));
+  spawnEnemyCrew(ship, nCrew, race === 'mechanoid' ? ['mechanoid'] : sec.races, Math.floor((s - 1) / 2));
   if (automated) { ship.automated = true; systems.pilot && (ship.systems.pilot.level = 2); }
   return ship;
 }
@@ -363,21 +363,21 @@ function spawnEnemyCrew(ship, n, races, skillLvl) {
 function genBoss() {
   const ship = new Ship({
     side: 'enemy', name: 'Flaggschiff „Unerbittlich“', layout: 'D', mirror: false, facing: -1,
-    systems: { shields: 6, engines: 3, weapons: 8, oxygen: 2, pilot: 3, sensors: 3, medbay: 2, teleporter: 2, cloak: 0 },
-    reactor: 24, hull: 26, weapons: ['heavy2', 'pulse2', 'ion1', 'torpedo'], color: '#8a2a30', missiles: 30, boss: true,
+    systems: { shields: 6, engines: 2, weapons: 8, oxygen: 2, pilot: 3, sensors: 3, medbay: 2, teleporter: 1, cloak: 0 },
+    reactor: 22, hull: 24, weapons: ['heavy', 'pulse2', 'ion1', 'dart'], color: '#8a2a30', missiles: 30, boss: true,
   });
   ship.salvo = true;
   ship.faction = 'Hegemonie';
-  spawnEnemyCrew(ship, 7, ['mensch', 'golemit', 'voltari', 'kryll'], 2);
+  spawnEnemyCrew(ship, 6, ['mensch', 'golemit', 'voltari', 'kryll'], 1);
   return ship;
 }
 
 function bossNextPhase(ship) {
   ship.phase = 2;
-  ship.hull = ship.maxHull = 22;
+  ship.hull = ship.maxHull = 20;
   for (const k in ship.systems) { ship.systems[k].damage = 0; ship.systems[k].ion = 0; }
   for (const r of ship.rooms) { r.fire = 0; r.breach = 0; }
-  ship.weapons = ['burst', 'beam2', 'ion1', 'dart'].map(k => newWeapon(k));
+  ship.weapons = ['burst', 'beam2', 'dart'].map(k => newWeapon(k));
   ship.systems.weapons.level = 8;
   ship.reactor += 2;
   ship.autoPower();

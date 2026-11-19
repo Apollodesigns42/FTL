@@ -315,7 +315,7 @@ function applyFx(fx) {
   const out = [];
   if (fx.scrap) {
     let n = rollRange(fx.scrap);
-    if (n > 0) n = Math.round(n * scrapMult());
+    if (n > 0) n = Math.round(n * scrapMult() * (1 + 0.15 * (game.sector - 1)));
     n = Math.max(n, -game.scrap);
     game.scrap += n;
     out.push(n >= 0 ? `+${n} ⚙ Schrott` : `${n} ⚙ Schrott`);

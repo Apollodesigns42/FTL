@@ -43,7 +43,7 @@ function genSector(idx) {
   }
   // Typen verteilen
   const mids = shuffle(nodes.filter(n => n.type === null));
-  const stores = mids.filter(n => n.x > 180 && n.x < MAP_W - 120).slice(0, 2);
+  const stores = mids.filter(n => n.x > 160 && n.x < MAP_W - 100).slice(0, 3);
   for (const s of stores) s.type = 'store';
   for (const n of nodes) {
     if (n.type) continue;
