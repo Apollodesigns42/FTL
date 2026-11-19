@@ -18,6 +18,11 @@ Einfach `index.html` im Browser öffnen – kein Build, keine Abhängigkeiten.
 - **20 Ereignisse** mit Sonderoptionen für bestimmte Völker und Systeme, Läden, Kapitulationsangebote, fliehende Gegner, Enterkommandos und ein zweiphasiges Flaggschiff als Endgegner.
 - **Dauerhafter Fortschritt**: Sternenstaub nach jedem Flug für Forschung (Rumpf, Reaktor, Startkapital, Veteranen, Rabatte …), neue Schiffe und Völker. Gespeichert im `localStorage` des Browsers.
 
+## Grafik
+
+Alle Grafiken werden prozedural im Browser erzeugt – ohne externe Bilddateien:
+Nebel und Sternenfelder je Sektor, Planeten mit Atmosphäre und Ringen, Schiffsrümpfe mit Panzerplatten, Flügeln, Triebwerken und Cockpitkanzel, eingerichtete Räume mit animierten Systemen, drehbare Geschütztürme, Crew-Figuren je Volk mit Laufanimation, Schildblasen mit Treffereffekten, Partikel-Explosionen, Feuer, Rauch, Hüllenbrüche und zerbrechende Wracks. Die Oberfläche nutzt eigene Vektor-Icons und rendert scharf auf hochauflösenden Displays.
+
 ## Steuerung
 
 | Eingabe | Aktion |
@@ -42,7 +47,9 @@ js/ship.js     Schiffs- und Crewsimulation, Crew-KI
 js/combat.js   Waffen, Treffer, Gegnergenerierung, Entern, Endgegner
 js/events.js   Textereignisse
 js/map.js      Sternenkarte und Sektoren
-js/render.js   Canvas-Darstellung
+js/icons.js    Vektor-Icons (Canvas und HTML)
+js/gfx.js      prozedurale Grafik: Nebel, Planeten, Schiffsrümpfe, Crew-Figuren
+js/render.js   Canvas-Darstellung, Effekte, Partikel
 js/ui.js       HUD, Dialoge, Laden, Werft, Menüs
 js/main.js     Spielzustand, Hauptschleife, Eingabe, Ton
 ```

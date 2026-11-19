@@ -9,7 +9,7 @@ const ENEMY_POS = { x: 1010, y: 330 };
 const game = {
   mode: 'menu', paused: false, speed: 1,
   player: null, enemy: null, crew: [], selected: [],
-  projectiles: [], beams: [], particles: [], flashes: [], texts: [],
+  projectiles: [], beams: [], particles: [], flashes: [], texts: [], rings: [], shieldHits: [],
   shake: 0, warpT: 0,
   scrap: 0, fuel: 0, missiles: 0, sector: 1, map: null, cargo: [], modules: [],
   stats: { kills: 0, crewKills: 0, jumps: 0, sectors: 1, captured: 0 },
@@ -60,7 +60,7 @@ function startRun(shipKey) {
   const def = PLAYER_SHIPS[shipKey];
   Object.assign(game, {
     mode: 'play', paused: false, speed: 1, enemy: null, crew: [], selected: [],
-    projectiles: [], beams: [], particles: [], flashes: [], texts: [],
+    projectiles: [], beams: [], particles: [], flashes: [], texts: [], rings: [], shieldHits: [],
     sector: 1, cargo: [], modules: [], inCombat: false, targeting: null, teleMode: false,
     pendingReward: null, atStore: null, bgPlanet: null, recentEvents: [], toasts: [], jumping: false,
     stats: { kills: 0, crewKills: 0, jumps: 0, sectors: 1, captured: 0 },
@@ -425,6 +425,7 @@ const Sfx = {
 
 window.addEventListener('load', () => {
   initRender(document.getElementById('view'));
+  if (document.fonts) document.fonts.ready.then(() => { uiTimer = 0; });
   initInput();
   initUi();
   fitToWindow();
@@ -437,4 +438,6 @@ function fitToWindow() {
   const el = document.getElementById('game');
   const s = Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
   el.style.transform = `translate(-50%,-50%) scale(${s})`;
+  const res = clamp(Math.round(s * (window.devicePixelRatio || 1) * 4) / 4, 1, 2.5);
+  if (res !== RES || ctx.canvas.width !== Math.round(VIEW_W * res)) setRenderRes(res);
 }

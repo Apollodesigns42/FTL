@@ -8,26 +8,7 @@ function roomCenter(ship, roomId) {
   return { x: ship.ox + (r.x + r.w / 2) * TILE, y: ship.oy + (r.y + r.h / 2) * TILE };
 }
 function shipCenter(ship) { return { x: ship.ox + ship.W * TILE / 2, y: ship.oy + ship.H * TILE / 2 }; }
-function weaponOrigin(ship) {
-  const s = ship.systems.weapons;
-  const c = s ? roomCenter(ship, s.room) : shipCenter(ship);
-  return { x: c.x + ship.facing * 20, y: c.y };
-}
-
-// ---------- Effekte ----------
-function spawnBurst(x, y, color, n, speed) {
-  speed = speed || 120;
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2, v = Math.random() * speed;
-    game.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.4, 1.0), max: 1, color, size: rand(1.5, 3.5) });
-  }
-}
-function spawnExplosion(x, y, big) {
-  spawnBurst(x, y, '#ffcf5a', big ? 50 : 18, big ? 260 : 140);
-  spawnBurst(x, y, '#ff6a2a', big ? 40 : 12, big ? 200 : 110);
-  spawnBurst(x, y, '#888', big ? 30 : 6, big ? 120 : 60);
-  game.flashes.push({ x, y, r: big ? 90 : 28, life: 0.3, max: 0.3 });
-}
+// ---------- Effekte (Partikel siehe render.js) ----------
 function floatText(x, y, text, color) {
   game.texts.push({ x, y, text, color: color || '#fff', life: 1.3 });
 }
@@ -52,7 +33,9 @@ function fireWeapon(ship, w, target) {
   w.charge = 0;
   const m = ship.manning.weapons;
   if (m) m.addXp('weapons', 1);
-  const src = weaponOrigin(ship);
+  const src = weaponMuzzle(ship, w);
+  w.recoil = 1;
+  spawnMuzzle(src.x, src.y, src.a, def.type === 'ion' ? '#8fdcff' : def.type === 'missile' ? '#ffb060' : '#ff8a6a');
   Sfx.play(def.type);
   if (def.type === 'beam') {
     game.beams.push({ from: ship, to: target, room: w.target, def, t: 0, dur: 0.7, applied: false, src });
@@ -81,7 +64,13 @@ function updateProjectiles(dt) {
     if (p.t < 0) continue;
     const k = p.t / p.dur;
     const tgt = p.to;
-    if (!p.checked && k >= 0.78) {
+    let crossing = k >= 0.92;
+    if (!p.checked && !crossing && k > 0.4) {
+      const e = shieldEllipse(tgt);
+      const x = lerp(p.sx, p.tx, k), y = lerp(p.sy, p.ty, k);
+      crossing = ((x - e.cx) / e.rx) ** 2 + ((y - e.cy) / e.ry) ** 2 <= 1;
+    }
+    if (!p.checked && crossing) {
       p.checked = true;
       if (tgt.dead) { p.done = true; continue; }
       if (Math.random() * 100 < tgt.evasion()) {
@@ -96,7 +85,9 @@ function updateProjectiles(dt) {
         tgt.shieldLayers--;
         tgt.shieldT = 0;
         const x = lerp(p.sx, p.tx, k), y = lerp(p.sy, p.ty, k);
-        spawnBurst(x, y, p.type === 'ion' ? '#6cf' : '#8ff', 10, 90);
+        const se = shieldEllipse(tgt);
+        game.shieldHits.push({ ship: tgt, a: Math.atan2(y - se.cy, x - se.cx), t: 0 });
+        spawnBurst(x, y, p.type === 'ion' ? '#8fdcff' : '#bff4ff', 14, 140);
         Sfx.play('shield');
         if (p.type === 'ion' && tgt.systems.shields) {
           tgt.systems.shields.ion++;
@@ -158,6 +149,9 @@ function damageRoom(ship, roomId, dmg, def) {
   ship.hull = Math.max(0, ship.hull - dmg);
   ship.flash = 0.25;
   const r = ship.rooms[roomId];
+  if (!ship.decals) ship.decals = [];
+  for (let i = 0; i < dmg; i++) ship.decals.push({ x: (r.x + Math.random() * r.w) * TILE, y: (r.y + Math.random() * r.h) * TILE, r: rand(8, 14), born: time });
+  if (ship.decals.length > 40) ship.decals.splice(0, ship.decals.length - 40);
   if (r.sys) {
     const s = ship.systems[r.sys];
     s.damage = Math.min(s.level, s.damage + dmg);
@@ -218,10 +212,10 @@ function enemyShipAI(ship, player, dt) {
         const s = player.freeSlotNear(tr, 'enemy', c);
         if (!s) continue;
         const p0 = crewScreenPos(c);
-        spawnBurst(p0.x, p0.y, '#f6a', 12);
+        spawnTeleport(p0.x, p0.y, '#ff7aa8');
         placeCrew(c, player, s.room, s.slot);
         const p1 = crewScreenPos(c);
-        spawnBurst(p1.x, p1.y, '#f6a', 12);
+        spawnTeleport(p1.x, p1.y, '#ff7aa8');
       }
       game.toast('Feindliche Enterer an Bord!', 'bad');
       Sfx.play('teleport');
@@ -254,10 +248,10 @@ function teleportOut(roomId) {
     const slot = e.freeSlotNear(roomId, 'player', c);
     if (!slot) continue;
     const p0 = crewScreenPos(c);
-    spawnBurst(p0.x, p0.y, '#7f7', 12);
+    spawnTeleport(p0.x, p0.y, '#7dffb0');
     placeCrew(c, e, slot.room, slot.slot);
     const p1 = crewScreenPos(c);
-    spawnBurst(p1.x, p1.y, '#7f7', 12);
+    spawnTeleport(p1.x, p1.y, '#7dffb0');
   }
   p.teleCd = p.teleCooldown();
   Sfx.play('teleport');
@@ -278,7 +272,7 @@ function teleportBack(force) {
     const slot = p.freeSlotNear(home, 'player', c) || { room: 0, slot: 0 };
     placeCrew(c, p, slot.room, slot.slot);
     const p1 = crewScreenPos(c);
-    spawnBurst(p1.x, p1.y, '#7f7', 12);
+    spawnTeleport(p1.x, p1.y, '#7dffb0');
   }
   if (!force) p.teleCd = p.teleCooldown();
   Sfx.play('teleport');

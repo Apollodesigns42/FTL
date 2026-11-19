@@ -146,51 +146,54 @@ function uiRefresh() {
   const sec = SECTORS[game.sector - 1];
   // Obere Leiste
   const hullPct = p.hull / p.maxHull;
+  const hcls = hullPct > 0.5 ? 'g' : hullPct > 0.25 ? 'y' : 'r';
   let hullSeg = '';
-  for (let i = 0; i < p.maxHull; i++) hullSeg += `<span class="hseg ${i < p.hull ? (hullPct > 0.5 ? 'g' : hullPct > 0.25 ? 'y' : 'r') : ''}"></span>`;
+  for (let i = 0; i < p.maxHull; i++) hullSeg += `<span class="hseg ${i < p.hull ? hcls : ''}"></span>`;
   const free = p.free();
   $('topbar').innerHTML = `
-    <div class="tb-block">
-      <div class="lbl">RUMPF ${p.hull}/${p.maxHull}</div>
+    <div class="tb-block panel">
+      <div class="lbl">${icon('hull')} RUMPF <b>${p.hull}</b><small>/${p.maxHull}</small></div>
       <div class="hull">${hullSeg}</div>
-      <div class="sub">🛡️ ${pips(p.shieldLayers, p.maxShieldLayers(), 'sh')}
-        <span class="sep">|</span> Ausweichen <b>${p.evasion()}%</b>
-        <span class="sep">|</span> O₂ <b class="${p.oxygen < 30 ? 'bad' : ''}">${Math.round(p.oxygen)}%</b>
-        ${p.cloakT > 0 ? '<span class="sep">|</span><b class="cl">GETARNT</b>' : ''}
+      <div class="sub">
+        <span class="stat sh" title="Schildschichten">${icon('shields')} ${pips(p.shieldLayers, p.maxShieldLayers(), 'sh')}</span>
+        <span class="stat" title="Ausweichchance">${icon('evade')} <b>${p.evasion()}%</b></span>
+        <span class="stat ${p.oxygen < 30 ? 'bad' : ''}" title="Sauerstoff">${icon('oxygenDrop')} <b>${Math.round(p.oxygen)}%</b></span>
+        ${p.cloakT > 0 ? `<span class="stat cl">${icon('cloak')} GETARNT</span>` : ''}
       </div>
     </div>
-    <div class="tb-res">
-      <span title="Schrott">⚙ <b>${game.scrap}</b></span>
-      <span title="Treibstoff" class="${game.fuel <= 3 ? 'bad' : ''}">⛽ <b>${game.fuel}</b></span>
-      <span title="Raketen">🚀 <b>${game.missiles}</b></span>
+    <div class="tb-res panel">
+      <span class="res" title="Schrott">${icon('scrap')}<b>${game.scrap}</b></span>
+      <span class="res ${game.fuel <= 3 ? 'bad' : ''}" title="Treibstoff">${icon('fuel')}<b>${game.fuel}</b></span>
+      <span class="res" title="Raketen">${icon('missile')}<b>${game.missiles}</b></span>
     </div>
-    <div class="tb-sector">Sektor ${game.sector}/${SECTORS.length}<br><small>${esc(sec.name)}</small></div>
+    <div class="tb-sector"><span>SEKTOR ${game.sector}/${SECTORS.length}</span><small>${esc(sec.name)}</small></div>
     <div class="tb-btns">
-      <button data-act="cmd" data-cmd="jump" class="${p.ftl >= 1 || !game.inCombat ? 'hl' : ''}">${game.inCombat ? `FTL ${Math.floor(p.ftl * 100)}%` : 'Springen'} <kbd>J</kbd></button>
-      <button data-act="cmd" data-cmd="upgrade" ${game.inCombat ? 'disabled' : ''}>Schiff <kbd>U</kbd></button>
-      ${game.atStore && !game.inCombat ? '<button data-act="cmd" data-cmd="store" class="hl2">Laden</button>' : ''}
-      <button data-act="cmd" data-cmd="pause" title="Pause (Leertaste)">${game.paused ? '▶' : '⏸'}</button>
-      <button data-act="cmd" data-cmd="speed" title="Geschwindigkeit (F)">${game.speed}×</button>
-      <button data-act="cmd" data-cmd="mute" title="Ton">${Sfx.muted ? '🔇' : '🔊'}</button>
-      <button data-act="cmd" data-cmd="help" title="Anleitung">?</button>
-      <button data-act="cmd" data-cmd="menu" title="Flug abbrechen">☰</button>
+      <button data-act="cmd" data-cmd="jump" class="${p.ftl >= 1 || !game.inCombat ? 'hl' : ''}">${icon('exit')} ${game.inCombat ? `FTL ${Math.floor(p.ftl * 100)}%` : 'Springen'} <kbd>J</kbd></button>
+      <button data-act="cmd" data-cmd="upgrade" ${game.inCombat ? 'disabled' : ''}>${icon('repair')} Schiff <kbd>U</kbd></button>
+      ${game.atStore && !game.inCombat ? `<button data-act="cmd" data-cmd="store" class="hl2">${icon('store')} Laden</button>` : ''}
+      <button data-act="cmd" data-cmd="pause" class="sq ${game.paused ? 'hl' : ''}" title="Pause (Leertaste)">${game.paused ? '▶' : '❚❚'}</button>
+      <button data-act="cmd" data-cmd="speed" class="sq" title="Geschwindigkeit (F)">${game.speed}×</button>
+      <button data-act="cmd" data-cmd="mute" class="sq" title="Ton">${Sfx.muted ? '🔇' : '🔊'}</button>
+      <button data-act="cmd" data-cmd="help" class="sq" title="Anleitung">?</button>
+      <button data-act="cmd" data-cmd="menu" class="sq" title="Flug abbrechen">☰</button>
     </div>`;
 
   // Crew
   const ACT = { man: 'besetzt Station', repair: 'repariert', fire: 'löscht Feuer', breach: 'flickt Bresche', fight: 'kämpft', sabotage: 'sabotiert', walk: 'unterwegs', idle: 'bereit' };
-  let ch = '<div class="ptitle">CREW</div>';
+  let ch = `<div class="ptitle">${icon('crew')} CREW <small>${playerCrew().length}/${MAX_CREW}</small></div>`;
   for (const c of playerCrew()) {
     const sel = game.selected.includes(c);
     const sk = Object.keys(SKILLS).map(k => {
       const l = c.skill(k);
-      return l ? `<span class="sk l${l}" title="${SKILLS[k].name} Stufe ${l}">${SKILLS[k].icon}</span>` : '';
+      return l ? `<span class="sk l${l}" title="${SKILLS[k].name} Stufe ${l}">${icon(SKILL_ICON[k])}</span>` : '';
     }).join('');
-    const away = c.ship !== p ? '<span class="away">FEINDSCHIFF</span>' : '';
-    ch += `<div class="crew ${sel ? 'sel' : ''}" data-act="crew" data-id="${c.id}" title="${esc(c.R.desc)}">
-      <span class="dot" style="background:${c.R.color}"></span>
-      <div class="cinfo"><div class="cname">${esc(c.name)} <small>${c.R.name}</small> ${away}</div>
-      <div class="hpbar"><i style="width:${c.hp / c.maxHp * 100}%;background:${c.hp / c.maxHp > 0.4 ? '#4c4' : '#e33'}"></i></div>
-      <div class="cact">${ACT[c.action] || ''} ${sk}</div></div></div>`;
+    const away = c.ship !== p ? '<span class="away">AN BORD FEIND</span>' : '';
+    const f = c.hp / c.maxHp;
+    ch += `<div class="crew ${sel ? 'sel' : ''} act-${c.action}" data-act="crew" data-id="${c.id}" title="${esc(c.R.desc)}">
+      <img class="portrait" src="${crewPortrait(c)}" alt="">
+      <div class="cinfo"><div class="cname">${esc(c.name)} <small>${c.R.name}</small></div>
+      <div class="hpbar"><i style="width:${f * 100}%" class="${f > 0.6 ? 'g' : f > 0.3 ? 'y' : 'r'}"></i></div>
+      <div class="cact">${away || ACT[c.action] || ''}<span class="sks">${sk}</span></div></div></div>`;
   }
   ch += `<div class="crewbtns"><button data-act="cmd" data-cmd="savepost">Posten speichern</button><button data-act="cmd" data-cmd="gopost">Auf Posten</button></div>`;
   $('crewpanel').innerHTML = ch;
@@ -204,18 +207,22 @@ function uiRefresh() {
       const s = e.systems[k];
       if (!s) continue;
       const st = s.damage >= s.level ? 'dead' : s.damage > 0 ? 'dmg' : s.ion > 0 ? 'ion' : '';
-      sys += `<span class="esys ${st}" title="${SYSTEMS[k].name}: ${s.level - s.damage}/${s.level}">${SYSTEMS[k].icon}<small>${s.level - s.damage}</small></span>`;
+      sys += `<span class="esys ${st}" title="${SYSTEMS[k].name}: ${s.level - s.damage}/${s.level}">${icon(k)}<small>${s.level - s.damage}</small></span>`;
     }
     let wp = '';
     if (sens >= 2) {
-      wp = '<div class="ewp">' + e.weapons.map(w => `<div class="ew"><span>${WEAPONS[w.key].name}</span><div class="chg"><i style="width:${w.charge / WEAPONS[w.key].charge * 100}%"></i></div></div>`).join('') + '</div>';
-    }
+      wp = '<div class="ewp">' + e.weapons.map(w => `<div class="ew">${icon(WTYPE_ICON[WEAPONS[w.key].type])}<span>${WEAPONS[w.key].name}</span><div class="chg"><i style="width:${w.charge / WEAPONS[w.key].charge * 100}%"></i></div></div>`).join('') + '</div>';
+    } else wp = '<div class="ewp dim">Waffenladung: Sensoren Stufe 2 nötig</div>';
     const ehp = e.hull / e.maxHull;
-    $('enemypanel').innerHTML = `<div class="ename">${esc(e.name)}${e.boss ? ` – Phase ${e.phase}` : ''}</div>
-      <div class="ehull"><i style="width:${ehp * 100}%"></i><span>${e.hull}/${e.maxHull}</span></div>
-      <div class="sub">🛡️ ${pips(e.shieldLayers, e.maxShieldLayers(), 'sh')} <span class="sep">|</span> Ausweichen <b>${e.evasion()}%</b>
-      ${e.cloakT > 0 ? ' <span class="sep">|</span> <b class="cl">GETARNT</b>' : ''}</div>
-      ${e.fleeing ? `<div class="flee">FTL lädt: ${Math.floor(e.ftl * 100)}%<div class="chg"><i style="width:${e.ftl * 100}%"></i></div></div>` : ''}
+    let eseg = '';
+    for (let i = 0; i < e.maxHull; i++) eseg += `<span class="hseg ${i < e.hull ? 'r' : ''}"></span>`;
+    $('enemypanel').innerHTML = `<div class="ename">${icon(e.boss ? 'skull' : 'weapons')} ${esc(e.name)}${e.boss ? ` <small>Phase ${e.phase}</small>` : ''}</div>
+      <div class="hull ehull">${eseg}</div>
+      <div class="sub"><span class="stat sh">${icon('shields')} ${pips(e.shieldLayers, e.maxShieldLayers(), 'sh')}</span>
+      <span class="stat">${icon('evade')} <b>${e.evasion()}%</b></span>
+      <span class="stat">${icon('hull')} <b>${e.hull}/${e.maxHull}</b></span>
+      ${e.cloakT > 0 ? `<span class="stat cl">${icon('cloak')} GETARNT</span>` : ''}</div>
+      ${e.fleeing ? `<div class="flee">${icon('exit')} FTL lädt: ${Math.floor(e.ftl * 100)}%<div class="chg"><i style="width:${e.ftl * 100}%"></i></div></div>` : ''}
       <div class="esyslist">${sys}</div>${wp}`;
     $('enemypanel').classList.remove('hidden');
   } else $('enemypanel').classList.add('hidden');
@@ -223,7 +230,7 @@ function uiRefresh() {
   // Systeme
   let sh = `<div class="reactor" title="Reaktor: freie Energie"><div class="bars">`;
   for (let i = p.reactor - 1; i >= 0; i--) sh += `<span class="bar ${i < free ? 'free' : 'usedr'}"></span>`;
-  sh += `</div><div class="sicon">⚡</div><div class="slbl">${free}/${p.reactor}</div></div>`;
+  sh += `</div><div class="sicon">${icon('reactor')}</div><div class="slbl">${free}/${p.reactor}</div></div>`;
   for (const k of SYS_ORDER) {
     const s = p.systems[k];
     if (!s) continue;
@@ -239,11 +246,12 @@ function uiRefresh() {
       else cls = 'dmg';
       bars += `<span class="bar ${cls}"></span>`;
     }
-    const manned = p.manning[k] ? '<span class="mann" title="besetzt">●</span>' : '';
+    const st = D >= L ? 'dead' : D > 0 ? 'dmg' : I > 0 ? 'ion' : E > 0 || !SYSTEMS[k].powered ? 'ok' : 'off';
+    const manned = p.manning[k] ? '<span class="mann" title="besetzt"></span>' : '';
     const clickable = SYSTEMS[k].powered && k !== 'weapons';
     sh += `<div class="sys ${clickable ? 'click' : ''} ${!SYSTEMS[k].powered ? 'subsys' : ''}" ${clickable ? `data-act="sys" data-k="${k}"` : ''}
       title="${SYSTEMS[k].name} (Stufe ${L})${clickable ? '\nLinksklick: +Energie · Rechtsklick: −Energie' : ''}\n${SYSTEMS[k].desc}">
-      <div class="bars">${bars}</div><div class="sicon">${SYSTEMS[k].icon}${manned}</div></div>`;
+      <div class="bars">${bars}</div><div class="sicon st-${st}">${icon(k)}${manned}</div></div>`;
   }
   $('syspanel').innerHTML = sh;
 
@@ -251,15 +259,17 @@ function uiRefresh() {
   let wh = '';
   for (let i = 0; i < p.weaponSlots; i++) {
     const w = p.weapons[i];
-    if (!w) { wh += '<div class="wpn empty">leerer Slot</div>'; continue; }
+    if (!w) { wh += '<div class="wpn empty"><span>Leerer Slot</span></div>'; continue; }
     const def = WEAPONS[w.key];
     const f = w.charge / def.charge;
     const tname = w.target != null && game.enemy ? (game.enemy.rooms[w.target].sys ? SYSTEMS[game.enemy.rooms[w.target].sys].name : 'Raum') : '';
-    wh += `<div class="wpn ${w.powered ? 'on' : ''} ${f >= 1 && w.powered ? 'ready' : ''} ${game.targeting === i ? 'tgt' : ''}" data-act="wpn" data-i="${i}"
+    const status = !w.powered ? 'AUS' : game.targeting === i ? 'Ziel wählen…' : tname ? tname : (game.inCombat ? 'kein Ziel' : 'bereit');
+    wh += `<div class="wpn t-${def.type} ${w.powered ? 'on' : ''} ${f >= 1 && w.powered ? 'ready' : ''} ${game.targeting === i ? 'tgt' : ''}" data-act="wpn" data-i="${i}"
       title="${esc(weaponInfo(w.key))}\nLinksklick: Energie an / Ziel wählen · Rechtsklick: Energie aus">
-      <div class="wtop"><span class="wkey">${i + 1}</span> ${esc(def.name)} <span class="wpow">${pips(w.powered ? def.power : 0, def.power, 'pw')}</span></div>
+      <div class="wtop"><span class="wkey">${i + 1}</span><span class="wico">${icon(WTYPE_ICON[def.type])}</span><span class="wname">${esc(def.name)}</span></div>
+      <div class="wpow">${pips(w.powered ? def.power : 0, def.power, 'pw')}</div>
       <div class="chg"><i style="width:${f * 100}%"></i></div>
-      <div class="wst">${!w.powered ? 'aus' : game.targeting === i ? 'Ziel wählen…' : tname ? '🎯 ' + tname : (game.inCombat ? 'kein Ziel' : 'bereit')}${def.type === 'missile' ? ' · 🚀' : ''}</div></div>`;
+      <div class="wst">${w.target != null && w.powered ? icon('weapons') : ''}<span>${status}</span>${def.type === 'missile' ? `<span class="wam">${icon('missile')}${game.missiles}</span>` : ''}</div></div>`;
   }
   $('weaponpanel').innerHTML = wh;
 
@@ -267,29 +277,31 @@ function uiRefresh() {
   let ah = '';
   if (p.has('cloak')) {
     const lbl = p.cloakT > 0 ? `Getarnt ${p.cloakT.toFixed(1)}s` : p.cloakCd > 0 ? `Lädt ${Math.ceil(p.cloakCd)}s` : 'Tarnen <kbd>C</kbd>';
-    ah += `<button data-act="cmd" data-cmd="cloak" ${!game.inCombat || p.cloakT > 0 || p.cloakCd > 0 || p.eff('cloak') <= 0 ? 'disabled' : ''}>◌ ${lbl}</button>`;
+    ah += `<button data-act="cmd" data-cmd="cloak" class="act" ${!game.inCombat || p.cloakT > 0 || p.cloakCd > 0 || p.eff('cloak') <= 0 ? 'disabled' : ''}>${icon('cloak')} ${lbl}</button>`;
   }
   if (p.has('teleporter')) {
     const away = playerCrew().some(c => c.ship !== p);
     const cd = p.teleCd > 0 ? ` (${Math.ceil(p.teleCd)}s)` : '';
-    ah += `<button data-act="cmd" data-cmd="tele" class="${game.teleMode ? 'hl' : ''}" ${!game.inCombat || p.teleCd > 0 ? 'disabled' : ''}>⇄ Entern${cd} <kbd>T</kbd></button>`;
-    if (away) ah += `<button data-act="cmd" data-cmd="recall" ${p.teleCd > 0 ? 'disabled' : ''}>⇄ Zurückholen${cd}</button>`;
+    ah += `<button data-act="cmd" data-cmd="tele" class="act ${game.teleMode ? 'hl' : ''}" ${!game.inCombat || p.teleCd > 0 ? 'disabled' : ''}>${icon('teleporter')} Entern${cd} <kbd>T</kbd></button>`;
+    if (away) ah += `<button data-act="cmd" data-cmd="recall" class="act" ${p.teleCd > 0 ? 'disabled' : ''}>${icon('teleporter')} Zurückholen${cd}</button>`;
   }
   if (game.inCombat) {
-    if (!p.pilotOk()) ah += '<div class="warn">⚠ Cockpit unbesetzt – kein Ausweichen, kein FTL!</div>';
-    ah += `<div class="ftl">FTL-Antrieb<div class="chg"><i style="width:${p.ftl * 100}%"></i></div></div>`;
+    if (!p.pilotOk()) ah += `<div class="warn">${icon('pilot')} Cockpit unbesetzt – kein Ausweichen, kein FTL!</div>`;
+    ah += `<div class="ftl panel"><span>${icon('exit')} FTL-ANTRIEB</span><b>${Math.floor(p.ftl * 100)}%</b><div class="chg"><i style="width:${p.ftl * 100}%"></i></div></div>`;
   }
   const intruders = game.crew.some(c => c.side === 'enemy' && c.ship === p);
-  if (intruders) ah += '<div class="warn">⚠ Eindringlinge an Bord!</div>';
-  if (p.rooms.some(r => r.fire > 0)) ah += '<div class="warn">🔥 Feuer an Bord!</div>';
-  if (p.rooms.some(r => r.breach > 0)) ah += '<div class="warn">💨 Hüllenbresche!</div>';
+  if (intruders) ah += `<div class="warn">${icon('combat')} Eindringlinge an Bord!</div>`;
+  if (p.rooms.some(r => r.fire > 0)) ah += `<div class="warn">${icon('engines')} Feuer an Bord!</div>`;
+  if (p.rooms.some(r => r.breach > 0)) ah += `<div class="warn">${icon('oxygenDrop')} Hüllenbresche!</div>`;
   $('actionpanel').innerHTML = ah;
 }
 
 // ---------- Dialoge ----------
 function showEvent(opts) {
   game.modal = { kind: 'event', choices: opts.choices, closable: !!opts.closable };
-  const html = `<h2>${esc(opts.title || '')}</h2><div class="etext">${esc(opts.text || '').replace(/\n/g, '<br>')}</div>
+  const txt = esc(opts.text || '').replace(/\n/g, '<br>')
+    .replace(/⚙/g, icon('scrap', 'inl')).replace(/⛽/g, icon('fuel', 'inl')).replace(/🚀/g, icon('missile', 'inl')).replace(/⚡/g, icon('reactor', 'inl'));
+  const html = `<h2>${esc(opts.title || '')}</h2><div class="etext">${txt}</div>
     <div class="choices">${opts.choices.map((c, i) => `<button data-choice="${i}" class="choice ${c.special ? 'special' : ''}" ${c.disabled ? 'disabled' : ''}><span class="cn">${i + 1}.</span> ${esc(c.t)}</button>`).join('')}</div>`;
   openModal(html, '');
 }
@@ -317,17 +329,32 @@ function uiJump() {
   renderMap();
 }
 
+const _mapBg = {};
+function mapBackground(sector) {
+  if (!_mapBg[sector]) {
+    const c = mkCanvas(640, 360);
+    c.getContext('2d').drawImage(getBackground(sector, 1), 0, 0, 640, 360);
+    _mapBg[sector] = c.toDataURL('image/jpeg', 0.85);
+  }
+  return _mapBg[sector];
+}
+const NODE_ICON = { store: 'store', exit: 'exit', boss: 'skull', combat: 'weapons', event: 'event' };
 function renderMap() {
   const m = game.map;
   const cur = currentNode();
   const p = game.player;
   const inCombat = game.inCombat;
   const ready = !inCombat || p.ftl >= 1;
-  let svg = `<svg viewBox="0 0 ${MAP_W} ${MAP_H}" class="map">`;
-  svg += `<defs><linearGradient id="fg" x1="0" x2="1"><stop offset="0" stop-color="#ff2a2a" stop-opacity="0.45"/><stop offset="1" stop-color="#ff2a2a" stop-opacity="0.12"/></linearGradient></defs>`;
-  if (m.frontX > 0) svg += `<rect x="0" y="0" width="${Math.min(MAP_W, m.frontX)}" height="${MAP_H}" fill="url(#fg)"/><line x1="${m.frontX}" y1="0" x2="${m.frontX}" y2="${MAP_H}" stroke="#ff4040" stroke-dasharray="6 4"/>`;
+  let svg = `<svg viewBox="0 0 ${MAP_W} ${MAP_H}" class="map" style="background-image:url(${mapBackground(game.sector)})">`;
+  svg += `<defs>
+    <linearGradient id="fg" x1="0" x2="1"><stop offset="0" stop-color="#ff2a2a" stop-opacity="0.5"/><stop offset="0.85" stop-color="#ff2a2a" stop-opacity="0.18"/><stop offset="1" stop-color="#ff2a2a" stop-opacity="0.05"/></linearGradient>
+    <pattern id="hz" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="14" fill="#ff3030" fill-opacity="0.12"/></pattern>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <radialGradient id="ng"><stop offset="0" stop-color="#3a5070"/><stop offset="1" stop-color="#141c2a"/></radialGradient>
+  </defs>`;
+  if (m.frontX > 0) svg += `<rect x="0" y="0" width="${Math.min(MAP_W, m.frontX)}" height="${MAP_H}" fill="url(#fg)"/><rect x="0" y="0" width="${Math.min(MAP_W, m.frontX)}" height="${MAP_H}" fill="url(#hz)"/><line x1="${m.frontX}" y1="0" x2="${m.frontX}" y2="${MAP_H}" stroke="#ff4040" stroke-width="2" filter="url(#glow)"/>`;
   const nextFront = m.frontX + FRONT_STEP;
-  svg += `<line x1="${nextFront}" y1="0" x2="${nextFront}" y2="${MAP_H}" stroke="#ff4040" stroke-opacity="0.35" stroke-dasharray="2 6"/>`;
+  svg += `<line x1="${nextFront}" y1="0" x2="${nextFront}" y2="${MAP_H}" stroke="#ff4040" stroke-opacity="0.45" stroke-dasharray="3 6"/>`;
   const drawn = new Set();
   for (const n of m.nodes) for (const l of n.links) {
     const key = Math.min(n.id, l) + '-' + Math.max(n.id, l);
@@ -337,19 +364,23 @@ function renderMap() {
     const active = (n.id === cur.id || l === cur.id);
     svg += `<line x1="${n.x}" y1="${n.y}" x2="${o.x}" y2="${o.y}" class="${active ? 'lk act' : 'lk'}"/>`;
   }
-  const ICON = { store: '🏪', exit: 'EXIT', boss: '☠', combat: '⚔', event: '?', empty: '·' };
   for (const n of m.nodes) {
     const reach = cur.links.includes(n.id) && game.fuel > 0 && ready;
     const seen = canSeeNode(n);
     const behind = n.x < m.frontX;
-    let label = '';
-    if (n.type === 'store' || n.type === 'exit' || n.type === 'boss') label = ICON[n.type];
-    else if (seen && !n.visited) label = ICON[n.type];
+    let ic = null;
+    if (n.type === 'store' || n.type === 'exit' || n.type === 'boss') ic = NODE_ICON[n.type];
+    else if (seen && !n.visited) ic = NODE_ICON[n.type] || null;
+    const big = n.type === 'exit' || n.type === 'boss';
+    const r = big ? 16 : 12;
     const cls = ['node', n.visited ? 'vis' : '', reach ? 'reach' : '', n.id === cur.id ? 'cur' : '', behind ? 'behind' : '', n.type].join(' ');
-    svg += `<g class="${cls}" ${reach ? `data-m="jump" data-id="${n.id}"` : ''}>
-      <circle cx="${n.x}" cy="${n.y}" r="${n.type === 'exit' || n.type === 'boss' ? 15 : 11}"/>
-      <text x="${n.x}" y="${n.y + 4}">${label}</text></g>`;
-    if (n.id === cur.id) svg += `<circle cx="${n.x}" cy="${n.y}" r="19" class="curring"/>`;
+    svg += `<g class="${cls}" ${reach ? `data-m="jump" data-id="${n.id}"` : ''}>`;
+    if (reach) svg += `<circle cx="${n.x}" cy="${n.y}" r="${r + 6}" class="pulse"/>`;
+    svg += `<circle cx="${n.x}" cy="${n.y}" r="${r}" class="nb"/>`;
+    if (ic) { const s = big ? 18 : 14; svg += `<path class="nicon" d="${ICON_PATHS[ic]}" transform="translate(${n.x - s / 2},${n.y - s / 2}) scale(${s / 24})"/>`; }
+    else if (!n.visited) svg += `<circle cx="${n.x}" cy="${n.y}" r="2.5" class="ndot"/>`;
+    svg += '</g>';
+    if (n.id === cur.id) svg += `<g class="curmark"><circle cx="${n.x}" cy="${n.y}" r="${r + 7}" class="curring"/><path d="M${n.x - 6} ${n.y - r - 18}L${n.x + 6} ${n.y - r - 18}L${n.x} ${n.y - r - 9}Z" class="curarrow"/></g>`;
   }
   svg += '</svg>';
   const away = playerCrew().filter(c => c.ship !== p).length;
@@ -359,11 +390,11 @@ function renderMap() {
   if (away && inCombat) warn += `<div class="warn">Achtung: ${away} Crewmitglied(er) auf dem Feindschiff würden zurückgelassen!</div>`;
   if (game.fuel <= 0) warn += '<div class="warn">Kein Treibstoff! Ihr könnt ein Notsignal senden und auf Hilfe hoffen.</div>';
   const atExit = cur.type === 'exit' && !inCombat;
-  const html = `<h2>Sternenkarte – ${esc(SECTORS[game.sector - 1].name)}</h2>
-    <div class="maphead">⛽ Treibstoff: <b>${game.fuel}</b> · Jeder Sprung kostet 1 Treibstoff. Die rote Zone ist die heranrückende Hegemonie-Flotte (gestrichelt: nach dem nächsten Sprung).</div>
+  const html = `<h2>${icon('exit')} Sternenkarte – ${esc(SECTORS[game.sector - 1].name)}</h2>
+    <div class="maphead">${icon('fuel', 'inl')} Treibstoff: <b>${game.fuel}</b> · Jeder Sprung kostet 1 Treibstoff. Die rote Zone ist die heranrückende Hegemonie-Flotte (gestrichelt: nach dem nächsten Sprung).</div>
     ${warn}${svg}
-    <div class="legend">⚔ Gegner · ? Ereignis · 🏪 Laden · EXIT Sektorausgang · ☠ Flaggschiff · Unbekannte Leuchtfeuer sind leer dargestellt (Sensoren 3 / Fernscanner zeigen sie).</div>
-    <div class="mapbtns">${atExit ? '<button data-m="next" class="hl">Nächster Sektor (1 ⛽)</button>' : ''}
+    <div class="legend"><span>${icon('weapons')} Gegner</span><span>${icon('event')} Ereignis</span><span>${icon('store')} Laden</span><span>${icon('exit')} Sektorausgang</span><span>${icon('skull')} Flaggschiff</span><span class="dim">Unbekannte Leuchtfeuer: Sensoren 3 oder Fernscanner zeigen ihren Inhalt.</span></div>
+    <div class="mapbtns">${atExit ? `<button data-m="next" class="hl">Nächster Sektor (1 ${icon('fuel', 'inl')})</button>` : ''}
     ${game.fuel <= 0 && !inCombat ? '<button data-m="drift">Notsignal senden</button>' : ''}</div>`;
   showPanel(html, {
     kind: 'map', cls: 'mapbox',
@@ -396,8 +427,8 @@ function openStore(node) {
   const price = n => Math.max(1, Math.round(n * pm));
   const p = game.player;
   const render = () => {
-    const btn = (id, cost, label, disabled) => `<button data-m="buy" data-id="${id}" ${disabled || game.scrap < cost ? 'disabled' : ''}>${label} – ${cost} ⚙</button>`;
-    let h = `<h2>Handelsposten</h2><div class="maphead">⚙ Schrott: <b>${game.scrap}</b> · ⛽ ${game.fuel} · 🚀 ${game.missiles} · Rumpf ${p.hull}/${p.maxHull}</div><div class="store">`;
+    const btn = (id, cost, label, disabled) => `<button data-m="buy" data-id="${id}" ${disabled || game.scrap < cost ? 'disabled' : ''}><span>${label}</span><span class="price">${cost} ${icon('scrap', 'inl')}</span></button>`;
+    let h = `<h2>${icon('store')} Handelsposten</h2><div class="maphead">${icon('scrap', 'inl')} Schrott: <b>${game.scrap}</b> · ${icon('fuel', 'inl')} ${game.fuel} · ${icon('missile', 'inl')} ${game.missiles} · ${icon('hull', 'inl')} Rumpf ${p.hull}/${p.maxHull}</div><div class="store">`;
     h += `<div class="scol"><h3>Vorräte</h3>
       ${btn('fuel', price(3), '+1 Treibstoff')}
       ${btn('fuel5', price(14), '+5 Treibstoff')}
@@ -409,30 +440,30 @@ function openStore(node) {
     for (const k of st.systems) {
       const id = 'sys:' + k;
       h += st.sold[id] || p.has(k) ? `<div class="sold">${SYSTEMS[k].name} – installiert</div>`
-        : `<div class="item"><b>${SYSTEMS[k].icon} ${SYSTEMS[k].name}</b><small>${SYSTEMS[k].desc}</small>${btn(id, price(SYSTEMS[k].install || 50), 'Installieren')}</div>`;
+        : `<div class="item"><b>${icon(k, 'inl')} ${SYSTEMS[k].name}</b><small>${SYSTEMS[k].desc}</small>${btn(id, price(SYSTEMS[k].install || 50), 'Installieren')}</div>`;
     }
     if (!st.systems.length) h += '<small>Keine Systeme im Angebot.</small>';
     h += '</div><div class="scol"><h3>Waffen</h3>';
     for (const k of st.weapons) {
       const id = 'wpn:' + k;
       h += st.sold[id] ? `<div class="sold">${WEAPONS[k].name} – verkauft</div>`
-        : `<div class="item"><b>${WEAPONS[k].name}</b><small>${weaponInfo(k)}</small>${btn(id, price(WEAPONS[k].price), 'Kaufen', p.weapons.length >= p.weaponSlots && game.cargo.length >= MAX_CARGO)}</div>`;
+        : `<div class="item"><b>${icon(WTYPE_ICON[WEAPONS[k].type], 'inl')} ${WEAPONS[k].name}</b><small>${weaponInfo(k)}</small>${btn(id, price(WEAPONS[k].price), 'Kaufen', p.weapons.length >= p.weaponSlots && game.cargo.length >= MAX_CARGO)}</div>`;
     }
     h += '<h3>Verkaufen</h3>';
     const sellable = [...p.weapons.map((w, i) => ({ k: w.key, src: 'eq', i })), ...game.cargo.map((k, i) => ({ k, src: 'cargo', i }))];
     if (!sellable.length) h += '<small>Nichts zu verkaufen.</small>';
-    for (const s of sellable) h += `<button data-m="sell" data-src="${s.src}" data-i="${s.i}">${WEAPONS[s.k].name}${s.src === 'cargo' ? ' (Fracht)' : ''} verkaufen +${Math.round(WEAPONS[s.k].price / 2)} ⚙</button>`;
+    for (const s of sellable) h += `<button data-m="sell" data-src="${s.src}" data-i="${s.i}">${WEAPONS[s.k].name}${s.src === 'cargo' ? ' (Fracht)' : ''} verkaufen <span class="price">+${Math.round(WEAPONS[s.k].price / 2)} ${icon('scrap', 'inl')}</span></button>`;
     h += '</div><div class="scol"><h3>Crew</h3>';
     st.crew.forEach((r, i) => {
       const id = 'crew:' + i;
       h += st.sold[id] ? `<div class="sold">${RACES[r].name} – angeheuert</div>`
-        : `<div class="item"><b><span class="dot" style="background:${RACES[r].color}"></span> ${RACES[r].name}</b><small>${RACES[r].desc}</small>${btn(id, price(RACES[r].price), 'Anheuern', playerCrew().length >= MAX_CREW)}</div>`;
+        : `<div class="item crewitem"><img class="portrait" src="${racePortrait(r)}" alt=""><b>${RACES[r].name}</b><small>${RACES[r].desc}</small>${btn(id, price(RACES[r].price), 'Anheuern', playerCrew().length >= MAX_CREW)}</div>`;
     });
     h += '<h3>Module</h3>';
     for (const k of st.mods) {
       const id = 'mod:' + k;
       h += st.sold[id] || game.modules.includes(k) ? `<div class="sold">${MODULES[k].name} – gekauft</div>`
-        : `<div class="item"><b>${MODULES[k].name}</b><small>${MODULES[k].desc}</small>${btn(id, price(MODULES[k].price), 'Kaufen', game.modules.length >= MAX_MODULES)}</div>`;
+        : `<div class="item"><b>${icon('reactor', 'inl')} ${MODULES[k].name}</b><small>${MODULES[k].desc}</small>${btn(id, price(MODULES[k].price), 'Kaufen', game.modules.length >= MAX_MODULES)}</div>`;
     }
     h += `<small>Module: ${game.modules.length}/${MAX_MODULES}</small></div></div>`;
     showPanel(h, { kind: 'store', onAction });
@@ -490,7 +521,7 @@ function openUpgrade() {
   const p = game.player;
   const render = () => {
     let h = `<h2>${esc(p.name)} <small>${esc(PLAYER_SHIPS[game.shipKey].cls)}</small></h2>
-      <div class="maphead">⚙ Schrott: <b>${game.scrap}</b></div>
+      <div class="maphead">${icon('scrap', 'inl')} Schrott: <b>${game.scrap}</b></div>
       <div class="tabs">
         <button data-m="tab" data-t="sys" class="${upgradeTab === 'sys' ? 'hl' : ''}">Systeme</button>
         <button data-m="tab" data-t="crew" class="${upgradeTab === 'crew' ? 'hl' : ''}">Crew</button>
@@ -498,27 +529,27 @@ function openUpgrade() {
       </div>`;
     if (upgradeTab === 'sys') {
       const rc = reactorCost(p.reactor);
-      h += `<div class="uprow"><div class="uname">⚡ Reaktor</div><div class="ubars">${pips(p.reactor, Math.max(p.reactor, 10), 'on')}</div>
-        <button data-m="reactor" ${game.scrap < rc || p.reactor >= 25 ? 'disabled' : ''}>+1 – ${rc} ⚙</button></div>`;
+      h += `<div class="uprow"><div class="uname">${icon('reactor', 'inl')} Reaktor<small>Gesamtenergie für alle Systeme und Waffen.</small></div><div class="ubars">${pips(p.reactor, Math.max(p.reactor, 10), 'on')}</div>
+        <button data-m="reactor" ${game.scrap < rc || p.reactor >= 25 ? 'disabled' : ''}>+1 – ${rc} ${icon('scrap', 'inl')}</button></div>`;
       for (const k of SYS_ORDER) {
         const s = p.systems[k];
         if (!s) continue;
         const max = SYSTEMS[k].max;
         const c = upgradeCost(k, s.level);
-        h += `<div class="uprow"><div class="uname">${SYSTEMS[k].icon} ${SYSTEMS[k].name}<small>${SYSTEMS[k].desc}</small></div>
+        h += `<div class="uprow"><div class="uname">${icon(k, 'inl')} ${SYSTEMS[k].name}<small>${SYSTEMS[k].desc}</small></div>
           <div class="ubars">${pips(s.level, max, 'on')}</div>
-          ${s.level >= max ? '<span class="max">MAX</span>' : `<button data-m="up" data-k="${k}" ${game.scrap < c ? 'disabled' : ''}>Stufe ${s.level + 1} – ${c} ⚙</button>`}</div>`;
+          ${s.level >= max ? '<span class="max">MAX</span>' : `<button data-m="up" data-k="${k}" ${game.scrap < c ? 'disabled' : ''}>Stufe ${s.level + 1} – ${c} ${icon('scrap', 'inl')}</button>`}</div>`;
       }
       const missing = SYS_ORDER.filter(k => !p.has(k));
       if (missing.length) h += `<small class="note">Nicht installiert: ${missing.map(k => SYSTEMS[k].name).join(', ')} – erhältlich in Läden.</small>`;
     } else if (upgradeTab === 'crew') {
       h += '<div class="crewgrid">';
       for (const c of playerCrew()) {
-        h += `<div class="ccard"><div class="ch"><span class="dot" style="background:${c.R.color}"></span> <b>${esc(c.name)}</b> <small>${c.R.name}</small>
+        h += `<div class="ccard"><div class="ch"><img class="portrait big" src="${crewPortrait(c)}" alt=""> <b>${esc(c.name)}</b> <small>${c.R.name}</small>
           <span class="hp">${Math.ceil(c.hp)}/${c.maxHp} HP</span></div><small>${esc(c.R.desc)}</small>
           <div class="skills">${Object.keys(SKILLS).map(k => {
             const th = SKILLS[k].th, xp = c.xp[k];
-            return `<div class="skrow"><span>${SKILLS[k].icon} ${SKILLS[k].name}</span><div class="skbar"><i style="width:${xp / th[1] * 100}%"></i><b style="left:${th[0] / th[1] * 100}%"></b></div><span>${c.skill(k)}</span></div>`;
+            return `<div class="skrow"><span>${icon(SKILL_ICON[k], 'inl')} ${SKILLS[k].name}</span><div class="skbar"><i style="width:${xp / th[1] * 100}%"></i><b style="left:${th[0] / th[1] * 100}%"></b></div><span>${c.skill(k)}</span></div>`;
           }).join('')}</div>
           ${playerCrew().length > 1 ? `<button data-m="dismiss" data-id="${c.id}" class="small">Entlassen</button>` : ''}</div>`;
       }
@@ -616,20 +647,21 @@ function showHangar() {
   for (const k in PLAYER_SHIPS) {
     const s = PLAYER_SHIPS[k];
     const un = meta.ships[k];
-    const sysl = Object.keys(s.systems).filter(x => s.systems[x] > 0).map(x => `${SYSTEMS[x].icon}${s.systems[x]}`).join(' ');
+    const sysl = Object.keys(s.systems).filter(x => s.systems[x] > 0).map(x => `<span class="chip">${icon(x, 'inl')}${s.systems[x]}</span>`).join('');
     cards += `<div class="shipcard ${un ? '' : 'locked'} ${hangarSel === k ? 'sel' : ''}" ${un ? `data-s="sel" data-k="${k}"` : ''}>
+      <img class="sthumb" src="${shipThumb(k)}" alt="">
       <div class="sname" style="color:${s.color}">${s.name}</div><div class="scls">${s.cls}</div>
       <div class="sdesc">${s.desc}</div>
-      <div class="sstat">Rumpf ${s.hull} · Reaktor ${s.reactor} · ⚙${s.scrap} · 🚀${s.missiles}</div>
+      <div class="sstat">${icon('hull', 'inl')} ${s.hull} · ${icon('reactor', 'inl')} ${s.reactor} · ${icon('scrap', 'inl')} ${s.scrap} · ${icon('missile', 'inl')} ${s.missiles}</div>
       <div class="sstat">${sysl}</div>
       <div class="sstat">Waffen: ${s.weapons.map(w => WEAPONS[w].name).join(', ')}</div>
-      <div class="sstat">Crew: ${s.crew.map(c => `<span class="dot" style="background:${RACES[c[0]].color}"></span>${RACES[c[0]].name}`).join(' ')}</div>
+      <div class="sstat crewrow">${s.crew.map(c => `<img class="portrait sm" src="${racePortrait(c[0])}" alt="" title="${RACES[c[0]].name}">`).join('')}</div>
       ${un ? '' : `<button data-s="buyship" data-k="${k}" ${meta.dust < s.cost ? 'disabled' : ''}>Freischalten – ✦ ${s.cost}</button>`}
     </div>`;
   }
-  showScreen(`<div class="menu wide"><h1 class="small">Hangar</h1><div class="dust">✦ ${meta.dust} Sternenstaub</div>
-    <div class="shipgrid">${cards}</div>
-    <div class="row"><button data-s="back">Zurück</button><button data-s="start" class="big hl">Mit ${PLAYER_SHIPS[hangarSel].name} starten</button></div></div>`, (a, el) => {
+  showScreen(`<div class="menu wide"><div class="mhead"><button data-s="back">Zurück</button><div><h1 class="small">Hangar</h1><div class="dust">✦ ${meta.dust} Sternenstaub</div></div>
+    <button data-s="start" class="hl startbtn">${icon('exit')} Mit ${PLAYER_SHIPS[hangarSel].name} starten</button></div>
+    <div class="shipgrid">${cards}</div></div>`, (a, el) => {
     if (a === 'back') showMainMenu();
     if (a === 'sel') { hangarSel = el.dataset.k; showHangar(); }
     if (a === 'buyship') { if (buyShip(el.dataset.k)) { hangarSel = el.dataset.k; Sfx.play('buy'); } showHangar(); }
@@ -648,7 +680,7 @@ function showResearch() {
   }
   h += '</div><h3>Völker freischalten</h3><p class="note">Freigeschaltete Völker können in Läden, Ereignissen und als Zusatz-Rekrut erscheinen.</p><div class="research">';
   for (const r in RACE_UNLOCK_COST) {
-    h += `<div class="ritem"><b><span class="dot" style="background:${RACES[r].color}"></span> ${RACES[r].name}</b><small>${RACES[r].desc}</small>
+    h += `<div class="ritem"><b><img class="portrait sm" src="${racePortrait(r)}" alt=""> ${RACES[r].name}</b><small>${RACES[r].desc}</small>
       ${meta.races[r] ? '<span class="max">FREIGESCHALTET</span>' : `<button data-s="race" data-k="${r}" ${meta.dust < RACE_UNLOCK_COST[r] ? 'disabled' : ''}>Freischalten – ✦ ${RACE_UNLOCK_COST[r]}</button>`}</div>`;
   }
   h += `</div><div class="row"><button data-s="back">Zurück</button><button data-s="reset" class="danger">Fortschritt zurücksetzen</button></div></div>`;
