@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sternenflucht</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game">
+    <canvas id="view" width="1280" height="720"></canvas>
+    <div id="hud" class="hidden">
+      <div id="topbar"></div>
+      <div id="crewpanel"></div>
+      <div id="enemypanel" class="hidden"></div>
+      <div id="bottom">
+        <div id="syspanel"></div>
+        <div id="weaponpanel"></div>
+        <div id="actionpanel"></div>
+      </div>
+      <div id="toasts"></div>
+    </div>
+    <div id="modal" class="hidden"></div>
+    <div id="screen" class="hidden"></div>
+  </div>
+  <script src="js/util.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/meta.js"></script>
+  <script src="js/ship.js"></script>
+  <script src="js/combat.js"></script>
+  <script src="js/events.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

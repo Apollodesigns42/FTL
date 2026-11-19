@@ -1,0 +1,48 @@
+# Sternenflucht
+
+Ein Weltraum-Roguelike im Browser: Steuere ein kleines Raumschiff samt Crew durch sechs Sektoren, während die Flotte der Hegemonie dich jagt. Echtzeit-Gefechte mit Pause, Energieverteilung, Crew-Management, Entern und dauerhafte Freischaltungen.
+
+## Starten
+
+Einfach `index.html` im Browser öffnen – kein Build, keine Abhängigkeiten.
+(Optional über einen lokalen Server: `python3 -m http.server` und dann `http://localhost:8000` aufrufen.)
+
+## Inhalte
+
+- **6 Schiffe**: Aurora, Bastion, Hammer, Konstrukt, Phantom, Schwarmträger – jeweils mit eigenem Grundriss, Systemen, Waffen und Startcrew. Weitere Schiffe werden mit Sternenstaub freigeschaltet.
+- **6 Völker** mit eigenen Stärken: Mensch (lernt schneller), Kryll (Nahkampf, schnell), Sylphe (Regeneration, Reparatur), Voltari (+1 Energie für das System im Raum), Golemit (robust, feuerfest), Mechanoid (braucht keinen Sauerstoff).
+- **6 Fertigkeiten** pro Crewmitglied (Steuern, Antrieb, Waffen, Schilde, Reparatur, Kampf), die durch Benutzung steigen.
+- **9 Systeme**: Schilde, Antrieb, Waffen, Sauerstoff, Krankenstation, Teleporter, Tarnfeld, Cockpit, Sensoren – aufrüstbar in der Werft.
+- **14 Waffen** in fünf Typen: Laser, Ionen, Raketen, Strahlen, Splitter.
+- **10 Module** mit passiven Boni.
+- **20 Ereignisse** mit Sonderoptionen für bestimmte Völker und Systeme, Läden, Kapitulationsangebote, fliehende Gegner, Enterkommandos und ein zweiphasiges Flaggschiff als Endgegner.
+- **Dauerhafter Fortschritt**: Sternenstaub nach jedem Flug für Forschung (Rumpf, Reaktor, Startkapital, Veteranen, Rabatte …), neue Schiffe und Völker. Gespeichert im `localStorage` des Browsers.
+
+## Steuerung
+
+| Eingabe | Aktion |
+|---|---|
+| Leertaste | Pause (Befehle gehen auch pausiert) |
+| Linksklick Crew / Rahmen ziehen | Crew auswählen (Shift: mehrere) |
+| Klick auf Raum | ausgewählte Crew dorthin schicken |
+| Linksklick / Rechtsklick System | Energie zuweisen / entziehen |
+| Klick auf Waffe, dann Feindraum | Waffe einschalten und Ziel wählen (Tasten 1–4) |
+| J / U | Sternenkarte / Schiff aufrüsten |
+| C / T | Tarnfeld / Entern |
+| F | doppelte Geschwindigkeit |
+
+## Projektstruktur
+
+```
+index.html, style.css
+js/util.js     Hilfsfunktionen
+js/data.js     Völker, Fertigkeiten, Systeme, Waffen, Module, Schiffe, Sektoren
+js/meta.js     dauerhafte Fortschritte
+js/ship.js     Schiffs- und Crewsimulation, Crew-KI
+js/combat.js   Waffen, Treffer, Gegnergenerierung, Entern, Endgegner
+js/events.js   Textereignisse
+js/map.js      Sternenkarte und Sektoren
+js/render.js   Canvas-Darstellung
+js/ui.js       HUD, Dialoge, Laden, Werft, Menüs
+js/main.js     Spielzustand, Hauptschleife, Eingabe, Ton
+```
