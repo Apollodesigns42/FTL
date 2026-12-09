@@ -10,7 +10,7 @@ function genSector(idx) {
   const nodes = [];
   const add = (x, y, type) => { const n = { id: nodes.length, x, y, type, visited: false, links: [] }; nodes.push(n); return n; };
   const start = add(40, randInt(120, MAP_H - 120), 'empty');
-  const exit = add(MAP_W - 40, randInt(80, MAP_H - 80), SECTORS[idx - 1].final ? 'boss' : 'exit');
+  const exit = add(MAP_W - 40, randInt(80, MAP_H - 80), idx >= NUM_SECTORS ? 'boss' : 'exit');
   let tries = 0;
   while (nodes.length < 22 && tries < 3000) {
     tries++;
@@ -43,11 +43,12 @@ function genSector(idx) {
   }
   // Typen verteilen
   const mids = shuffle(nodes.filter(n => n.type === null));
-  const stores = mids.filter(n => n.x > 160 && n.x < MAP_W - 100).slice(0, 3);
+  const stores = mids.filter(n => n.x > 160 && n.x < MAP_W - 100).slice(0, curSec().stores || 3);
   for (const s of stores) s.type = 'store';
   for (const n of nodes) {
     if (n.type) continue;
-    n.type = weightedPick(['combat', 'event', 'empty'], t => ({ combat: 40, event: 46, empty: 10 }[t]));
+    const cs = curSec();
+    n.type = weightedPick(['combat', 'event', 'empty'], t => ({ combat: cs.combatW || 40, event: cs.eventW || 46, empty: 10 }[t]));
   }
   for (const n of nodes) n.planet = chance(0.4) ? { hue: randInt(0, 360), r: randInt(40, 110), x: rand(0.6, 0.95), y: rand(0.2, 0.8) } : null;
   start.visited = true;
@@ -72,7 +73,7 @@ function jumpTo(id) {
   if (game.inCombat) leaveCombat();
   if (!(game.hasModule('fuelrec') && chance(0.3))) game.fuel--;
   else game.toast('Treibstoffrecycler: kein Verbrauch!', 'good');
-  game.map.frontX += FRONT_STEP;
+  game.map.frontX += FRONT_STEP * diff().front;
   game.map.current = id;
   game.stats.jumps++;
   if (game.hasModule('nano') && game.player.hull < game.player.maxHull) game.player.hull++;
@@ -91,7 +92,7 @@ function arriveAt(n) {
   n.visited = true;
   game.bgPlanet = n.planet;
   game.atStore = null;
-  if (n.x < game.map.frontX) {
+  if (n.type !== 'boss' && n.x < game.map.frontX) {
     showEvent({
       title: 'Hegemonie-Flotte!',
       text: 'Die Hegemonie-Flotte hat dieses Gebiet bereits erreicht! Ein schwer bewaffnetes Jagdschiff stellt euch sofort.',
@@ -128,8 +129,10 @@ function arriveAt(n) {
     case 'boss': {
       showEvent({
         title: 'Das Flaggschiff',
-        text: 'Vor euch liegt das Flaggschiff der Hegemonie, „Unerbittlich“. Wenn ihr es zerstört, bricht die Verfolgung zusammen und ihr seid frei.\n\nEs gibt kein Zurück.',
-        choices: [{ t: 'Für die Freiheit!', fn: () => { closeModal(); startCombat(genBoss(), { boss: true }); } }],
+        text: (game.bossPhase || 1) === 1
+          ? 'Vor euch liegt das Flaggschiff der Hegemonie, „Unerbittlich“. Wenn ihr es zerstört, bricht die Verfolgung zusammen und ihr seid frei.\n\nEs gibt kein Zurück.'
+          : 'Ihr habt die „Unerbittlich“ eingeholt. Neu bemannt, repariert und mit schwerer Zweitbewaffnung samt Tarnfeld stellt sie sich zum letzten Gefecht.',
+        choices: [{ t: 'Für die Freiheit!', fn: () => { closeModal(); startCombat(genBoss(game.bossPhase || 1), { boss: true }); } }],
       });
       break;
     }
@@ -139,42 +142,97 @@ function arriveAt(n) {
   if (n.type === 'store') game.atStore = n;
 }
 
+function exitOptions() {
+  if (!game.exitOpts || game.exitOpts.sector !== game.sector) {
+    let opts;
+    if (game.sector + 1 >= NUM_SECTORS) opts = ['hegemonie'];
+    else {
+      const pool = MID_SECTORS.filter(k => !(game.route || []).includes(k));
+      opts = shuffle(pool.length >= 2 ? pool : MID_SECTORS.slice()).slice(0, 2);
+    }
+    game.exitOpts = { sector: game.sector, opts };
+  }
+  return game.exitOpts.opts;
+}
+
 function offerExit() {
+  const opts = exitOptions();
+  const choices = opts.map(k => ({
+    t: `Sprung nach „${SECTOR_TYPES[k].name}“ (1 ⛽) – ${SECTOR_TYPES[k].desc}`,
+    disabled: game.fuel <= 0, special: true, fn: () => nextSector(k),
+  }));
+  choices.push({ t: 'Noch hierbleiben', fn: closeModal });
   showEvent({
     title: 'Sektorausgang',
-    text: `Das Ausgangsleuchtfeuer von ${SECTORS[game.sector - 1].name}. Von hier aus könnt ihr in den nächsten Sektor springen: ${SECTORS[game.sector].name}.`,
-    choices: [
-      { t: `In den nächsten Sektor springen (1 ⛽)`, disabled: game.fuel <= 0, fn: nextSector },
-      { t: 'Noch hierbleiben', fn: closeModal },
-    ],
+    text: `Das Ausgangsleuchtfeuer von ${curSec().name}. ${opts.length > 1 ? 'Eure Navigatorin hat zwei mögliche Subraumrouten berechnet. Wohin geht es weiter?' : 'Von hier führt nur noch eine Route in den Kernraum der Hegemonie.'}`,
+    choices,
   });
 }
 
-function nextSector() {
+function nextSector(key) {
   if (game.fuel <= 0) return;
+  key = key || exitOptions()[0];
   closeModal();
   game.fuel--;
   game.sector++;
+  game.sectorKey = key;
+  (game.route = game.route || []).push(key);
   game.stats.sectors = game.sector;
   game.map = genSector(game.sector);
   game.warpT = 1.4;
   Sfx.play('jump');
-  game.toast(`Sektor ${game.sector}: ${SECTORS[game.sector - 1].name}`, 'good');
+  game.toast(`Sektor ${game.sector}: ${curSec().name}`, 'good');
+  checkQuests();
   setTimeout(() => {
     showEvent({
-      title: SECTORS[game.sector - 1].name,
-      text: game.sector === SECTORS.length
+      title: curSec().name,
+      text: curSec().final
         ? 'Der Kernraum der Hegemonie. Irgendwo hier wartet das Flaggschiff. Bereitet euch gut vor.'
-        : `Ihr erreicht Sektor ${game.sector}: ${SECTORS[game.sector - 1].name}. Die Hegemonie-Flotte ist euch dicht auf den Fersen.`,
+        : `Ihr erreicht Sektor ${game.sector}: ${curSec().name}. ${curSec().desc} Die Hegemonie-Flotte ist euch dicht auf den Fersen.`,
       choices: [{ t: 'Weiter', fn: closeModal }],
     });
   }, 700);
 }
 
+// Flaggschiff flieht nach Phase 1 zu einem anderen Leuchtfeuer
+function bossRetreat(e) {
+  const c = shipCenter(e);
+  game.flashes.push({ x: c.x, y: c.y, r: 160, life: 0.5, max: 0.5, col: '#cfe6ff' });
+  game.warpT = 0.5;
+  Sfx.play('jump');
+  teleportBack(true);
+  clearEnemyCrew(e);
+  game.enemy = null;
+  game.inCombat = false;
+  game.projectiles = []; game.beams = [];
+  game.targeting = null; game.teleMode = false;
+  for (const w of game.player.weapons) w.target = null;
+  game.stats.kills++;
+  game.bossPhase = 2;
+  // Neues Ziel: ein entferntes, noch nicht überranntes Leuchtfeuer
+  const m = game.map, cur = currentNode();
+  cur.type = 'empty';
+  const dist = new Map([[cur.id, 0]]); const q = [cur.id];
+  while (q.length) { const id = q.shift(); for (const l of m.nodes[id].links) if (!dist.has(l)) { dist.set(l, dist.get(id) + 1); q.push(l); } }
+  const safe = m.nodes.filter(n => n !== cur && n.x > m.frontX + FRONT_STEP * 3);
+  const cands = (safe.length ? safe : m.nodes.filter(n => n !== cur)).sort((a, b) => Math.abs(dist.get(a.id) - 3) - Math.abs(dist.get(b.id) - 3));
+  const target = cands[0];
+  target.type = 'boss'; target.visited = false; target.store = null;
+  game.bossNode = target.id;
+  const fx = { scrap: [40, 60], fuel: 3, missiles: 3 };
+  const sum = applyFx(fx);
+  showEvent({
+    title: 'Das Flaggschiff flieht!',
+    text: 'Schwer getroffen zündet die „Unerbittlich“ ihren Notantrieb und springt davon. Ihre Reservecrew wird sie neu bemannen, die Schäden reparieren und eine zweite Waffenbatterie hochfahren.\n\nEure Sensoren haben den Zielpunkt erfasst – er ist auf der Sternenkarte markiert. Repariert euch, solange ihr könnt.\n\n' + sum.join('\n'),
+    choices: [{ t: 'Verfolgung aufnehmen', fn: closeModal }],
+  });
+  checkQuests();
+}
+
 // Treiben ohne Treibstoff
 function driftForHelp() {
   closeModal();
-  game.map.frontX += FRONT_STEP * 1.5;
+  game.map.frontX += FRONT_STEP * 1.5 * diff().front;
   if (chance(0.55)) {
     const f = randInt(2, 4);
     game.fuel += f;

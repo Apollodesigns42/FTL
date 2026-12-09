@@ -27,6 +27,7 @@ function defaultMeta() {
     upgrades: {},
     ships: { aurora: true },
     races: { mensch: true, kryll: true, sylphe: true },
+    variants: {}, best: {}, lastDiff: 'normal',
     stats: { runs: 0, wins: 0, bestSector: 0, kills: 0, totalDust: 0 },
   };
 }
@@ -43,6 +44,7 @@ function loadMeta() {
         upgrades: Object.assign({}, m.upgrades),
         ships: Object.assign(d.ships, m.ships),
         races: Object.assign(d.races, m.races),
+        variants: Object.assign({}, m.variants), best: Object.assign({}, m.best),
         stats: Object.assign(d.stats, m.stats),
       });
     }

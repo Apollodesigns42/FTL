@@ -118,7 +118,7 @@ function render(dt) {
 
 // ---------- Hintergrund ----------
 function drawBackground(dt, inGame) {
-  const sector = inGame ? game.sector || 1 : 3;
+  const sector = inGame ? curSec().neb + 1 : 3;
   ctx.drawImage(getBackground(sector, RES), -16, -10, VIEW_W + 32, VIEW_H + 20);
   const pl = inGame ? game.bgPlanet : MENU_PLANET;
   if (pl) {
@@ -151,10 +151,10 @@ function drawBackground(dt, inGame) {
 
 function drawMenuScene(dt) {
   if (game.mode !== 'menu') return;
-  const key = typeof hangarSel !== 'undefined' && meta.ships[hangarSel] ? hangarSel : 'aurora';
+  const key = typeof hangarSel !== 'undefined' && PLAYER_SHIPS[hangarSel] && meta.ships[PLAYER_SHIPS[hangarSel].base] ? hangarSel : 'aurora';
   if (!menuShip || menuShip.key !== key) {
     const def = PLAYER_SHIPS[key];
-    menuShip = new Ship({ side: 'player', name: def.name, layout: def.layout, color: def.color, systems: def.systems, reactor: 30, hull: def.hull, weapons: def.weapons });
+    menuShip = new Ship({ side: 'player', name: def.name, layout: def.layout, mirror: !!def.mirror, color: def.color, systems: def.systems, reactor: 30, hull: def.hull, weapons: def.weapons });
     menuShip.key = key;
     menuShip.autoPower();
     menuShip.shieldLayers = menuShip.maxShieldLayers();
@@ -1120,7 +1120,7 @@ const _thumbCache = {};
 function shipThumb(key) {
   if (_thumbCache[key]) return _thumbCache[key];
   const def = PLAYER_SHIPS[key];
-  const s = new Ship({ side: 'player', name: def.name, layout: def.layout, color: def.color, systems: def.systems, reactor: 30, hull: def.hull, weapons: def.weapons });
+  const s = new Ship({ side: 'player', name: def.name, layout: def.layout, mirror: !!def.mirror, color: def.color, systems: def.systems, reactor: 30, hull: def.hull, weapons: def.weapons });
   const gfx = getShipGfx(s);
   s.ox = gfx.P; s.oy = gfx.P;
   s.autoPower();

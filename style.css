@@ -13,9 +13,9 @@
   --gold: #ffd86a;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; color: var(--txt);
+html, body { margin: 0; height: 100%; position: fixed; inset: 0; width: 100%; background: var(--bg); overflow: hidden; color: var(--txt);
   font-family: 'Rajdhani', 'Segoe UI', sans-serif; font-size: 15px; user-select: none; }
-#game { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: center center; overflow: hidden; background: #000; }
+#game { touch-action: none; -webkit-touch-callout: none; position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: center center; overflow: hidden; background: #000; }
 #view { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; display: block; }
 .hidden { display: none !important; }
 small { color: var(--dim); }
@@ -354,3 +354,16 @@ button.big { font-size: 17px; padding: 11px 24px; min-width: 330px; justify-cont
 .doorbtns { display: flex; gap: 4px; }
 .doorbtns button { flex: 1; justify-content: center; }
 button.warnbtn { background: linear-gradient(180deg, #2a6a9a, #144a70); border-color: #6fd0ff; animation: warnpulse 1.4s infinite; }
+
+.vtabs { display: flex; gap: 3px; margin-bottom: -4px; position: relative; z-index: 1; }
+.vtab { font-family: Orbitron, sans-serif; font-size: 11px; padding: 2px 9px; background: rgba(20,30,50,.9); }
+.vtab.on { background: linear-gradient(180deg, #1f6aa8, #144a7a); border-color: #6fd0ff; }
+.vtab.lockedv { opacity: .6; }
+.quest { font-size: 12.5px; color: #ffd8a0; background: rgba(90,60,10,.35); border: 1px solid rgba(255,200,90,.3); border-radius: 3px; padding: 4px 6px; margin-top: 5px; }
+.qprog { display: block; color: var(--dim); }
+.startcol { justify-self: end; display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
+.diffrow { display: flex; gap: 4px; }
+.dbtn { font-size: 12px; padding: 3px 10px; }
+.sthumb { height: 76px; }
+.shipcard .sdesc { font-size: 13px; }
+.shipcard .sstat { font-size: 12.5px; }

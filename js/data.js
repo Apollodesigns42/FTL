@@ -218,15 +218,105 @@ const PLAYER_SHIPS = {
   },
 };
 
+// ---------- Schiffsvarianten (per Quest freischaltbar) ----------
+// quest.type: sector (Sektor erreichen), kills (Schiffe zerstört/gekapert in einem Flug),
+// captured (gekaperte Schiffe in einem Flug), boss (Flaggschiff erreichen), win (Flug gewinnen)
+const SHIP_VARIANTS = {
+  aurora_b: { base: 'aurora', variant: 'B', name: 'Aurora-Späher', cls: 'Aufklärungskreuzer', layout: 'B', color: '#3fa0d8', hull: 30, reactor: 9,
+    systems: { shields: 2, engines: 3, weapons: 3, oxygen: 1, medbay: 1, pilot: 1, sensors: 2, doors: 1 },
+    weapons: ['heavy', 'beam1'], crew: [['mensch', 'pilot'], ['sylphe', 'engines'], ['mensch', 'weapons']],
+    missiles: 4, fuel: 18, scrap: 45, desc: 'Schneller Aufklärer mit schwerem Laser, Strahlwaffe und besseren Sensoren.',
+    quest: { type: 'sector', n: 4, text: 'Erreiche Sektor 4 mit der Aurora.' } },
+  aurora_c: { base: 'aurora', variant: 'C', name: 'Aurora-Gesandte', cls: 'Diplomatenkreuzer', layout: 'A', color: '#d0b050', hull: 30, reactor: 10,
+    systems: { shields: 2, engines: 2, weapons: 3, oxygen: 1, medbay: 2, pilot: 1, sensors: 1, teleporter: 1, doors: 1 },
+    weapons: ['pulse2', 'ion1'], crew: [['mensch', 'pilot'], ['kryll', 'teleporter'], ['voltari', 'weapons'], ['golemit', 'teleporter']],
+    missiles: 4, fuel: 16, scrap: 40, desc: 'Vier Völker an Bord, Teleporter und starke Krankenstation.',
+    quest: { type: 'kills', n: 10, text: 'Zerstöre oder kapere 10 Schiffe in einem Flug mit einer Aurora.' } },
+  bastion_b: { base: 'bastion', variant: 'B', name: 'Bastion-Festung', cls: 'Festungsschiff', layout: 'A', color: '#9a8a6a', hull: 38, reactor: 9,
+    systems: { shields: 4, engines: 1, weapons: 2, oxygen: 1, medbay: 1, pilot: 1, sensors: 1, doors: 3 },
+    weapons: ['heavy', 'heavy'], crew: [['golemit', 'pilot'], ['golemit', 'shields'], ['golemit', 'weapons']],
+    missiles: 2, fuel: 16, scrap: 25, desc: 'Dicker Rumpf, Türsystem Stufe 3 und drei Golemiten. Kaum Ausweichen.',
+    quest: { type: 'sector', n: 5, text: 'Erreiche Sektor 5 mit der Bastion.' } },
+  bastion_c: { base: 'bastion', variant: 'C', name: 'Bastion-Ionenwall', cls: 'Störschiff', layout: 'B', color: '#5a8aa8', hull: 32, reactor: 10,
+    systems: { shields: 4, engines: 2, weapons: 3, oxygen: 1, medbay: 1, pilot: 1, sensors: 1, doors: 2 },
+    weapons: ['ion1', 'ion1', 'pulse1'], crew: [['mensch', 'pilot'], ['golemit', 'shields'], ['mechanoid', 'weapons']],
+    missiles: 4, fuel: 16, scrap: 35, desc: 'Zwei Ionenstöße legen feindliche Schilde lahm.',
+    quest: { type: 'boss', n: 6, text: 'Erreiche mit einer Bastion den Kernraum (Sektor 6).' } },
+  hammer_b: { base: 'hammer', variant: 'B', name: 'Hammer-Breschbrecher', cls: 'Torpedoschiff', layout: 'A', color: '#b04a4a', hull: 28, reactor: 10,
+    systems: { shields: 2, engines: 2, weapons: 4, oxygen: 1, medbay: 1, pilot: 1, sensors: 1, doors: 1 },
+    weapons: ['torpedo', 'pulse1'], crew: [['mensch', 'pilot'], ['kryll', 'engines'], ['mensch', 'weapons']],
+    missiles: 14, fuel: 14, scrap: 20, desc: 'Ein Breschtorpedo reißt Räume auf und setzt sie in Brand.',
+    quest: { type: 'kills', n: 8, text: 'Zerstöre oder kapere 8 Schiffe in einem Flug mit einem Hammer.' } },
+  hammer_c: { base: 'hammer', variant: 'C', name: 'Hammer-Brandstifter', cls: 'Brandfregatte', layout: 'C', mirror: true, color: '#d07a2a', hull: 28, reactor: 10,
+    systems: { shields: 2, engines: 2, weapons: 4, oxygen: 1, medbay: 1, pilot: 1, sensors: 1, doors: 1 },
+    weapons: ['incend', 'incend'], crew: [['mensch', 'pilot'], ['golemit', 'weapons'], ['golemit', 'engines']],
+    missiles: 16, fuel: 14, scrap: 20, desc: 'Zwei Brandraketen und feuerfeste Golemiten. Lass sie brennen.',
+    quest: { type: 'sector', n: 5, text: 'Erreiche Sektor 5 mit einem Hammer.' } },
+  konstrukt_b: { base: 'konstrukt', variant: 'B', name: 'Konstrukt-Störer', cls: 'Ionenautomat', layout: 'A', color: '#5aa0a0', hull: 30, reactor: 9,
+    systems: { shields: 2, engines: 2, weapons: 4, pilot: 2, sensors: 2, doors: 2 },
+    weapons: ['ion2', 'heavy'], crew: [['mechanoid', 'pilot'], ['mechanoid', 'weapons'], ['voltari', 'shields']],
+    missiles: 4, fuel: 16, scrap: 35, desc: 'Ionenhammer und schwerer Laser, ein Voltari als Energiequelle.',
+    quest: { type: 'sector', n: 4, text: 'Erreiche Sektor 4 mit dem Konstrukt.' } },
+  konstrukt_c: { base: 'konstrukt', variant: 'C', name: 'Konstrukt-Wächter', cls: 'Schwerer Automat', layout: 'D', mirror: true, color: '#7a8aa0', hull: 34, reactor: 10,
+    systems: { shields: 4, engines: 1, weapons: 3, pilot: 2, sensors: 2, doors: 2 },
+    weapons: ['beam1', 'beam1', 'ion1'], crew: [['mechanoid', 'pilot'], ['mechanoid', 'shields']],
+    missiles: 4, fuel: 16, scrap: 35, desc: 'Zwei Schildschichten und Strahlwaffen, nur zwei Mechanoiden.',
+    quest: { type: 'boss', n: 6, text: 'Erreiche mit einem Konstrukt den Kernraum (Sektor 6).' } },
+  phantom_b: { base: 'phantom', variant: 'B', name: 'Phantom-Lanze', cls: 'Strahlenfregatte', layout: 'A', color: '#9a4ac0', hull: 26, reactor: 11,
+    systems: { shields: 2, engines: 3, weapons: 4, oxygen: 1, medbay: 1, pilot: 1, sensors: 2, cloak: 1, doors: 1 },
+    weapons: ['beam2', 'pulse1'], crew: [['sylphe', 'pilot'], ['voltari', 'weapons'], ['mensch', 'engines']],
+    missiles: 2, fuel: 16, scrap: 20, desc: 'Lanzenstrahl und Tarnfeld – vernichtend, sobald die Schilde fallen.',
+    quest: { type: 'sector', n: 5, text: 'Erreiche Sektor 5 mit dem Phantom.' } },
+  phantom_c: { base: 'phantom', variant: 'C', name: 'Phantom-Schatten', cls: 'Infiltrator', layout: 'C', mirror: true, color: '#5a4a90', hull: 26, reactor: 11,
+    systems: { shields: 2, engines: 3, weapons: 2, oxygen: 1, medbay: 1, pilot: 1, sensors: 2, cloak: 1, teleporter: 1, doors: 1 },
+    weapons: ['ion1', 'pulse1'], crew: [['sylphe', 'pilot'], ['kryll', 'teleporter'], ['kryll', 'teleporter']],
+    missiles: 2, fuel: 16, scrap: 30, desc: 'Getarnte Enterer: Tarnfeld und Teleporter in einem Schiff.',
+    quest: { type: 'kills', n: 10, text: 'Zerstöre oder kapere 10 Schiffe in einem Flug mit einem Phantom.' } },
+  schwarm_b: { base: 'schwarm', variant: 'B', name: 'Schwarm-Brut', cls: 'Massenenterer', layout: 'B', color: '#9ac03a', hull: 30, reactor: 9,
+    systems: { shields: 2, engines: 2, weapons: 1, oxygen: 1, medbay: 2, pilot: 1, sensors: 1, teleporter: 2, doors: 1 },
+    weapons: ['ion1'], crew: [['kryll', 'pilot'], ['kryll', 'teleporter'], ['kryll', 'teleporter'], ['kryll', 'teleporter'], ['kryll', 'medbay']],
+    missiles: 2, fuel: 16, scrap: 40, desc: 'Fünf Kryll und ein schneller Teleporter – fast keine Waffen.',
+    quest: { type: 'captured', n: 3, text: 'Kapere 3 Schiffe in einem Flug mit dem Schwarmträger.' } },
+  schwarm_c: { base: 'schwarm', variant: 'C', name: 'Schwarm-Bollwerk', cls: 'Sturmschiff', layout: 'D', mirror: true, color: '#6a9a5a', hull: 32, reactor: 10,
+    systems: { shields: 2, engines: 2, weapons: 3, oxygen: 1, medbay: 1, pilot: 1, sensors: 1, teleporter: 1, doors: 2 },
+    weapons: ['heavy', 'pulse1'], crew: [['golemit', 'pilot'], ['golemit', 'teleporter'], ['kryll', 'teleporter'], ['mensch', 'weapons']],
+    missiles: 4, fuel: 16, scrap: 35, desc: 'Golemiten als Enterkommando – langsam, aber kaum zu stoppen.',
+    quest: { type: 'captured', n: 6, text: 'Kapere 6 Schiffe in einem Flug mit einem Schwarmträger.' } },
+};
+for (const k in PLAYER_SHIPS) Object.assign(PLAYER_SHIPS[k], { base: k, variant: 'A' });
+Object.assign(PLAYER_SHIPS, SHIP_VARIANTS);
+const BASE_SHIPS = ['aurora', 'bastion', 'hammer', 'konstrukt', 'phantom', 'schwarm'];
+function questProgress(q, r) {
+  if (q.type === 'sector' || q.type === 'boss') return r.sector;
+  if (q.type === 'kills') return r.kills;
+  if (q.type === 'captured') return r.captured;
+  if (q.type === 'win') return r.win ? 1 : 0;
+  return 0;
+}
+
 // ---------- Sektoren ----------
-const SECTORS = [
-  { name: 'Grenzkolonien',       races: ['mensch', 'mensch', 'kryll'],      bg: ['#0b1424', '#1a2850'], faction: 'Piraten' },
-  { name: 'Kryll-Brutwelten',    races: ['kryll', 'kryll', 'mensch'],       bg: ['#0f1a10', '#244a22'], faction: 'Kryll' },
-  { name: 'Orun-Nebel',          races: ['sylphe', 'mensch', 'voltari'],    bg: ['#1a0f24', '#4a2460'], faction: 'Schmuggler' },
-  { name: 'Maschinenfriedhof',   races: ['mechanoid', 'voltari'],           bg: ['#10161c', '#2e4250'], faction: 'Automaten' },
-  { name: 'Glutzone',            races: ['golemit', 'kryll', 'mensch'],     bg: ['#200d08', '#5a2410'], faction: 'Söldner' },
-  { name: 'Hegemonie-Kernraum',  races: ['mensch', 'golemit', 'voltari'],   bg: ['#140a0a', '#4a1418'], faction: 'Hegemonie', final: true },
-];
+// Sektor 1 und der letzte Sektor sind fest, dazwischen wählt man an jedem Ausgang zwischen zwei Sektortypen.
+const NUM_SECTORS = 6;
+const SECTOR_TYPES = {
+  grenz:     { name: 'Grenzkolonien',      races: ['mensch', 'mensch', 'kryll'],   faction: 'Piraten',    neb: 0, desc: 'Ruhige Randwelten mit Piratenbanden.' },
+  kryll:     { name: 'Kryll-Brutwelten',   races: ['kryll', 'kryll', 'mensch'],    faction: 'Kryll',      neb: 1, desc: 'Viele Kämpfe gegen kampfstarke Kryll – gute Beute.', combatW: 52 },
+  orun:      { name: 'Orun-Nebel',         races: ['sylphe', 'mensch', 'voltari'], faction: 'Schmuggler', neb: 2, desc: 'Dichter Nebel voller Schmuggler und seltsamer Ereignisse.', eventW: 56 },
+  maschinen: { name: 'Maschinenfriedhof',  races: ['mechanoid', 'voltari'],        faction: 'Automaten',  neb: 3, desc: 'Verlassene Werften, Automatenschiffe und viel Schrott.', scrapMul: 1.15 },
+  glut:      { name: 'Glutzone',           races: ['golemit', 'kryll', 'mensch'],  faction: 'Söldner',    neb: 4, desc: 'Söldnerreviere nahe einem sterbenden Stern.' },
+  handel:    { name: 'Freihändlerzone',    races: ['mensch', 'sylphe', 'golemit'], faction: 'Piraten',    neb: 6, desc: 'Viele Handelsposten, aber Piraten lauern auf Händler.', stores: 4 },
+  asteroid:  { name: 'Asteroidengürtel',   races: ['golemit', 'mensch'],           faction: 'Söldner',    neb: 7, desc: 'Bergbaukolonien, Schrottfelder und Söldnertrupps.', scrapMul: 1.1 },
+  hegemonie: { name: 'Hegemonie-Kernraum', races: ['mensch', 'golemit', 'voltari'], faction: 'Hegemonie', neb: 5, desc: 'Das Herz des Feindes. Hier wartet das Flaggschiff.', final: true },
+};
+const MID_SECTORS = ['kryll', 'orun', 'maschinen', 'glut', 'handel', 'asteroid'];
+function curSec() { return SECTOR_TYPES[(typeof game !== 'undefined' && game.sectorKey) || 'grenz']; }
+
+// ---------- Schwierigkeitsgrade ----------
+const DIFFICULTIES = {
+  leicht:  { name: 'Leicht',  desc: 'Schwächere Gegner, mehr Schrott, die Flotte rückt langsamer vor. Weniger Sternenstaub.', off: -0.6, hull: 0.85, scrap: 1.25, front: 0.85, price: 0.9, dust: 0.7, startScrap: 30 },
+  normal:  { name: 'Normal',  desc: 'Die vorgesehene Erfahrung.', off: 0, hull: 1, scrap: 1, front: 1, price: 1, dust: 1, startScrap: 0 },
+  schwer:  { name: 'Schwer',  desc: 'Stärkere Gegner, weniger Schrott, die Flotte ist schneller. Mehr Sternenstaub.', off: 0.6, hull: 1.15, scrap: 0.85, front: 1.12, price: 1.1, dust: 1.4, startScrap: -10 },
+};
+function diff() { return DIFFICULTIES[(typeof game !== 'undefined' && game.diff) || 'normal']; }
 
 const ENEMY_NAMES = {
   Piraten: ['Piratenkutter', 'Piratenkorvette', 'Freibeuter-Jäger', 'Plünderbarke'],

@@ -18,6 +18,18 @@ Einfach `index.html` im Browser öffnen – kein Build, keine Abhängigkeiten.
 - **20 Ereignisse** mit Sonderoptionen für bestimmte Völker und Systeme, Läden, Kapitulationsangebote, fliehende Gegner, Enterkommandos und ein zweiphasiges Flaggschiff als Endgegner.
 - **Dauerhafter Fortschritt**: Sternenstaub nach jedem Flug für Forschung (Rumpf, Reaktor, Startkapital, Veteranen, Rabatte …), neue Schiffe und Völker. Gespeichert im `localStorage` des Browsers.
 
+## Neu: Schwierigkeit, Routen, Varianten, Boss
+
+- **Schwierigkeitsgrade** Leicht, Normal, Schwer – im Hangar wählbar.
+- **Routenwahl**: Am Ausgang jedes Sektors wählst du zwischen zwei Sektortypen (z. B. Kryll-Brutwelten, Orun-Nebel, Freihändlerzone, Asteroidengürtel …).
+- **Schiffsvarianten**: Jedes der 6 Schiffe hat zwei weitere Varianten (B, C), freigeschaltet über Quests.
+- **Endgegner in zwei Gefechten**: Nach Phase 1 flieht das Flaggschiff zu einem anderen Leuchtfeuer und kämpft dort frisch bemannt mit neuer Bewaffnung.
+
+## Android-App
+
+Im Ordner `android/` liegt ein Android-Projekt (WebView-Hülle, Querformat, Vollbild). Bei jedem Push baut der GitHub-Workflow `.github/workflows/android-apk.yml` automatisch eine APK und veröffentlicht sie als Release (`apk-<Nummer>`) – herunterladen und auf dem Handy installieren (Installation aus unbekannten Quellen erlauben).
+Lokal bauen: `android/build-apk.sh` (benötigt JDK 17, Gradle ≥ 8.7 und Android-SDK).
+
 ## Grafik
 
 Alle Grafiken werden prozedural im Browser erzeugt – ohne externe Bilddateien:

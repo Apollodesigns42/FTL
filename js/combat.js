@@ -307,8 +307,8 @@ const WEAPON_POOLS = {
 
 function genEnemy(sector, opts) {
   opts = opts || {};
-  const sec = SECTORS[Math.min(sector, SECTORS.length) - 1];
-  const s = sector + (opts.elite ? 1 : 0);
+  const sec = curSec();
+  const s = Math.max(0.6, sector + (opts.elite ? 1 : 0) + diff().off);
   const race = opts.race || pick(sec.races);
   const faction = opts.faction || sec.faction;
   const layout = s < 2.5 ? (chance(0.75) ? 'C' : pick(['A', 'B'])) : pick(['A', 'B', 'C']);
@@ -336,7 +336,7 @@ function genEnemy(sector, opts) {
   if (s >= 4 && chance(0.25)) systems.cloak = 1;
   if (opts.teleporter) systems.teleporter = 1;
   const reactor = shields + engines + used + 1 + (systems.medbay || 0) + (systems.teleporter || 0) + (systems.cloak || 0);
-  const hull = Math.round(6 + s * 2.8 + randInt(0, 3) + (opts.elite ? 4 : 0));
+  const hull = Math.round((6 + s * 2.8 + randInt(0, 3) + (opts.elite ? 4 : 0)) * diff().hull);
   const hue = { Piraten: '#9a5a4a', Kryll: '#6c8a3a', Schmuggler: '#7a5a8a', Automaten: '#5a7080', 'Söldner': '#a0703a', Hegemonie: '#a03a3a' }[faction] || '#888';
 
   const ship = new Ship({
@@ -369,35 +369,27 @@ function spawnEnemyCrew(ship, n, races, skillLvl) {
   }
 }
 
-function genBoss() {
+function genBoss(phase) {
+  phase = phase || 1;
+  const p2 = phase === 2;
   const ship = new Ship({
     side: 'enemy', name: 'Flaggschiff „Unerbittlich“', layout: 'D', mirror: false, facing: -1,
-    systems: { shields: 6, engines: 2, weapons: 8, oxygen: 2, pilot: 3, sensors: 3, medbay: 2, teleporter: 1, cloak: 0, doors: 3 },
-    reactor: 22, hull: 24, weapons: ['heavy', 'pulse2', 'ion1', 'dart'], color: '#8a2a30', missiles: 30, boss: true,
+    systems: p2 ? { shields: 6, engines: 2, weapons: 8, oxygen: 2, pilot: 3, sensors: 3, medbay: 2, teleporter: 1, cloak: 1, doors: 4 }
+                : { shields: 6, engines: 2, weapons: 8, oxygen: 2, pilot: 3, sensors: 3, medbay: 2, teleporter: 1, cloak: 0, doors: 3 },
+    reactor: p2 ? 24 : 22, hull: Math.round((p2 ? 20 : 24) * diff().hull),
+    weapons: p2 ? ['burst', 'beam2', 'dart'] : ['heavy', 'pulse2', 'ion1', 'dart'],
+    color: '#8a2a30', missiles: 30, boss: true,
   });
+  ship.phase = phase;
   ship.salvo = true;
   ship.faction = 'Hegemonie';
   spawnEnemyCrew(ship, 6, ['mensch', 'golemit', 'voltari', 'kryll'], 1);
   return ship;
 }
 
-function bossNextPhase(ship) {
-  ship.phase = 2;
-  ship.hull = ship.maxHull = 20;
-  for (const k in ship.systems) { ship.systems[k].damage = 0; ship.systems[k].ion = 0; }
-  for (const r of ship.rooms) { r.fire = 0; r.breach = 0; }
-  ship.weapons = ['burst', 'beam2', 'dart'].map(k => newWeapon(k));
-  ship.systems.weapons.level = 8;
-  ship.reactor += 2;
-  ship.autoPower();
-  spawnExplosion(shipCenter(ship).x, shipCenter(ship).y, true);
-  shake(10);
-  game.toast('Das Flaggschiff aktiviert seine Reservesysteme! Phase 2!', 'warn');
-}
-
 // ---------- Kapitulation ----------
 function offerSurrender(ship) {
-  const scrap = Math.round((10 + game.sector * 6) * scrapMult());
+  const scrap = Math.round((10 + game.sector * 6) * scrapMult() * diff().scrap);
   const fuel = randInt(0, 2), missiles = randInt(0, 2);
   game.paused = true;
   showEvent({

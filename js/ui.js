@@ -10,26 +10,23 @@ function initUi() {
   initTips();
   const hud = $('hud');
   hud.addEventListener('contextmenu', e => e.preventDefault());
+  // Touch: kurzes Tippen = Linksklick, langes Drücken (≥ 0,45 s) = Rechtsklick
+  let pendingTouch = null;
   hud.addEventListener('pointerdown', ev => {
     const el = ev.target.closest('[data-act]');
     if (!el || game.mode !== 'play') return;
     Sfx.unlock();
     ev.preventDefault();
-    const act = el.dataset.act;
-    if (game.modal && act !== 'cmd') return;
-    if (act === 'sys') {
-      const k = el.dataset.k;
-      const ok = ev.button === 2 || ev.shiftKey ? game.player.removePower(k) : game.player.addPower(k);
-      if (ok) Sfx.play('click');
-    } else if (act === 'wpn') uiWeaponClick(+el.dataset.i, ev.button);
-    else if (act === 'crew') {
-      const c = game.crew.find(x => x.id === +el.dataset.id);
-      if (!c) return;
-      if (ev.shiftKey) game.selected = game.selected.includes(c) ? game.selected.filter(s => s !== c) : [...game.selected, c];
-      else game.selected = [c];
-    } else if (act === 'cmd') uiCommand(el.dataset.cmd);
-    uiRefresh();
+    const data = Object.assign({}, el.dataset);
+    if (ev.pointerType === 'touch') { pendingTouch = { data, t: performance.now(), id: ev.pointerId }; return; }
+    hudAction(data, ev.button, ev.shiftKey);
   });
+  window.addEventListener('pointerup', ev => {
+    if (!pendingTouch || ev.pointerId !== pendingTouch.id) return;
+    const p = pendingTouch; pendingTouch = null;
+    hudAction(p.data, performance.now() - p.t >= 450 ? 2 : 0, false);
+  });
+  window.addEventListener('pointercancel', () => { pendingTouch = null; });
   $('modal').addEventListener('click', ev => {
     const el = ev.target.closest('[data-choice]');
     if (el && game.modal && game.modal.choices) {
@@ -52,6 +49,23 @@ function initUi() {
       if (ch && !ch.disabled) ch.fn();
     }
   });
+}
+
+function hudAction(data, button, shift) {
+  const act = data.act;
+  if (game.modal && act !== 'cmd') return;
+  if (act === 'sys') {
+    const k = data.k;
+    const ok = button === 2 || shift ? game.player.removePower(k) : game.player.addPower(k);
+    if (ok) Sfx.play('click');
+  } else if (act === 'wpn') uiWeaponClick(+data.i, button);
+  else if (act === 'crew') {
+    const c = game.crew.find(x => x.id === +data.id);
+    if (!c) return;
+    if (shift || button === 2) game.selected = game.selected.includes(c) ? game.selected.filter(s => s !== c) : [...game.selected, c];
+    else game.selected = [c];
+  } else if (act === 'cmd') uiCommand(data.cmd);
+  uiRefresh();
 }
 
 function uiCommand(cmd) {
@@ -147,7 +161,7 @@ function pips(n, max, cls) {
 function uiRefresh() {
   const p = game.player;
   if (!p) return;
-  const sec = SECTORS[game.sector - 1];
+  const sec = curSec();
   // Obere Leiste
   const hullPct = p.hull / p.maxHull;
   const hcls = hullPct > 0.5 ? 'g' : hullPct > 0.25 ? 'y' : 'r';
@@ -170,7 +184,7 @@ function uiRefresh() {
       <span class="res ${game.fuel <= 3 ? 'bad' : ''}" data-tip="Treibstoff\nJeder Sprung kostet 1. Ohne Treibstoff könnt ihr nur ein Notsignal senden.">${icon('fuel')}<b>${game.fuel}</b></span>
       <span class="res" data-tip="Raketen\nMunition für Raketenwaffen. Jeder Raketenschuss verbraucht 1.">${icon('missile')}<b>${game.missiles}</b></span>
     </div>
-    <div class="tb-sector" data-tip="Aktueller Sektor\nIm 6. Sektor wartet das Flaggschiff der Hegemonie."><span>SEKTOR ${game.sector}/${SECTORS.length}</span><small>${esc(sec.name)}</small></div>
+    <div class="tb-sector" data-tip="Sektor ${game.sector}: ${esc(sec.name)}\n${esc(sec.desc)}\nSchwierigkeit: ${diff().name}. Im ${NUM_SECTORS}. Sektor wartet das Flaggschiff der Hegemonie."><span>SEKTOR ${game.sector}/${NUM_SECTORS} · ${diff().name.toUpperCase()}</span><small>${esc(sec.name)}</small></div>
     <div class="tb-btns">
       <button data-act="cmd" data-cmd="jump" data-tip="Sternenkarte / Springen (J)\n${game.inCombat ? 'Im Kampf erst möglich, wenn der FTL-Antrieb voll geladen ist – dann könnt ihr fliehen.' : 'Wählt das nächste Leuchtfeuer.'}" class="${p.ftl >= 1 || !game.inCombat ? 'hl' : ''}">${icon('exit')} ${game.inCombat ? `FTL ${Math.floor(p.ftl * 100)}%` : 'Springen'} <kbd>J</kbd></button>
       <button data-act="cmd" data-cmd="upgrade" data-tip="Schiff (U)\nSysteme und Reaktor aufrüsten, Crew ansehen, Waffen tauschen. Nicht im Kampf." ${game.inCombat ? 'disabled' : ''}>${icon('repair')} Schiff <kbd>U</kbd></button>
@@ -356,7 +370,7 @@ function renderMap() {
   const p = game.player;
   const inCombat = game.inCombat;
   const ready = !inCombat || p.ftl >= 1;
-  let svg = `<svg viewBox="0 0 ${MAP_W} ${MAP_H}" class="map" style="background-image:url(${mapBackground(game.sector)})">`;
+  let svg = `<svg viewBox="0 0 ${MAP_W} ${MAP_H}" class="map" style="background-image:url(${mapBackground(curSec().neb + 1)})">`;
   svg += `<defs>
     <linearGradient id="fg" x1="0" x2="1"><stop offset="0" stop-color="#ff2a2a" stop-opacity="0.5"/><stop offset="0.85" stop-color="#ff2a2a" stop-opacity="0.18"/><stop offset="1" stop-color="#ff2a2a" stop-opacity="0.05"/></linearGradient>
     <pattern id="hz" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="14" fill="#ff3030" fill-opacity="0.12"/></pattern>
@@ -402,7 +416,7 @@ function renderMap() {
   if (away && inCombat) warn += `<div class="warn">Achtung: ${away} Crewmitglied(er) auf dem Feindschiff würden zurückgelassen!</div>`;
   if (game.fuel <= 0) warn += '<div class="warn">Kein Treibstoff! Ihr könnt ein Notsignal senden und auf Hilfe hoffen.</div>';
   const atExit = cur.type === 'exit' && !inCombat;
-  const html = `<h2>${icon('exit')} Sternenkarte – ${esc(SECTORS[game.sector - 1].name)}</h2>
+  const html = `<h2>${icon('exit')} Sternenkarte – ${esc(curSec().name)}</h2>
     <div class="maphead">${icon('fuel', 'inl')} Treibstoff: <b>${game.fuel}</b> · Jeder Sprung kostet 1 Treibstoff. Die rote Zone ist die heranrückende Hegemonie-Flotte (gestrichelt: nach dem nächsten Sprung).</div>
     ${warn}${svg}
     <div class="legend"><span>${icon('weapons')} Gegner</span><span>${icon('event')} Ereignis</span><span>${icon('store')} Laden</span><span>${icon('exit')} Sektorausgang</span><span>${icon('skull')} Flaggschiff</span><span class="dim">Unbekannte Leuchtfeuer: Sensoren 3 oder Fernscanner zeigen ihren Inhalt.</span></div>
@@ -653,14 +667,32 @@ function showMainMenu() {
 }
 
 let hangarSel = 'aurora';
+const hangarVar = {};
 function showHangar() {
-  if (!meta.ships[hangarSel]) hangarSel = 'aurora';
+  if (!PLAYER_SHIPS[hangarSel] || !meta.ships[PLAYER_SHIPS[hangarSel].base]) hangarSel = 'aurora';
+  const dk = meta.lastDiff || 'normal';
   let cards = '';
-  for (const k in PLAYER_SHIPS) {
+  for (const base of BASE_SHIPS) {
+    const vars = Object.keys(PLAYER_SHIPS).filter(k => PLAYER_SHIPS[k].base === base).sort((x, y) => PLAYER_SHIPS[x].variant.localeCompare(PLAYER_SHIPS[y].variant));
+    const k = hangarVar[base] || (PLAYER_SHIPS[hangarSel].base === base ? hangarSel : base);
     const s = PLAYER_SHIPS[k];
-    const un = meta.ships[k];
+    const baseUn = !!meta.ships[base];
+    const varUn = s.variant === 'A' || !!meta.variants[k];
+    const un = baseUn && varUn;
+    const tabs = vars.map(v => {
+      const vv = PLAYER_SHIPS[v], vu = vv.variant === 'A' || meta.variants[v];
+      return `<button class="vtab ${v === k ? 'on' : ''} ${vu ? '' : 'lockedv'}" data-s="var" data-k="${v}" data-b="${base}" data-tip="Variante ${vv.variant}: ${esc(vv.name)}${vu ? '' : '\nGesperrt – ' + esc(vv.quest.text)}">${vv.variant}${vu ? '' : ' 🔒'}</button>`;
+    }).join('');
     const sysl = Object.keys(s.systems).filter(x => s.systems[x] > 0).map(x => `<span class="chip" data-tip="${SYSTEMS[x].name} Stufe ${s.systems[x]}\n${SYSTEMS[x].desc}">${icon(x, 'inl')}${s.systems[x]}</span>`).join('');
+    let foot = '';
+    if (!baseUn) foot = `<button data-s="buyship" data-k="${base}" ${meta.dust < PLAYER_SHIPS[base].cost ? 'disabled' : ''}>Schiff freischalten – ✦ ${PLAYER_SHIPS[base].cost}</button>`;
+    else if (!varUn) {
+      const best = meta.best[base] || {};
+      const prog = Math.min(s.quest.n, s.quest.type === 'kills' ? best.kills || 0 : s.quest.type === 'captured' ? best.captured || 0 : s.quest.type === 'win' ? best.win || 0 : best.sector || 0);
+      foot = `<div class="quest">${icon('event', 'inl')} <b>Quest:</b> ${esc(s.quest.text)} <span class="qprog">Bestwert ${prog}/${s.quest.n}</span></div>`;
+    }
     cards += `<div class="shipcard ${un ? '' : 'locked'} ${hangarSel === k ? 'sel' : ''}" ${un ? `data-s="sel" data-k="${k}"` : ''}>
+      <div class="vtabs">${tabs}</div>
       <img class="sthumb" src="${shipThumb(k)}" alt="">
       <div class="sname" style="color:${s.color}">${s.name}</div><div class="scls">${s.cls}</div>
       <div class="sdesc">${s.desc}</div>
@@ -668,16 +700,24 @@ function showHangar() {
       <div class="sstat">${sysl}</div>
       <div class="sstat">Waffen: ${s.weapons.map(w => WEAPONS[w].name).join(', ')}</div>
       <div class="sstat crewrow">${s.crew.map(c => `<img class="portrait sm" src="${racePortrait(c[0])}" alt="" data-tip="${RACES[c[0]].name}\n${RACES[c[0]].desc}">`).join('')}</div>
-      ${un ? '' : `<button data-s="buyship" data-k="${k}" ${meta.dust < s.cost ? 'disabled' : ''}>Freischalten – ✦ ${s.cost}</button>`}
+      ${foot}
     </div>`;
   }
+  const dbtns = Object.keys(DIFFICULTIES).map(d => `<button class="dbtn ${d === dk ? 'hl' : ''}" data-s="diff" data-k="${d}" data-tip="${DIFFICULTIES[d].name}\n${DIFFICULTIES[d].desc}\nSternenstaub ×${DIFFICULTIES[d].dust}">${DIFFICULTIES[d].name}</button>`).join('');
   showScreen(`<div class="menu wide"><div class="mhead"><button data-s="back">Zurück</button><div><h1 class="small">Hangar</h1><div class="dust">✦ ${meta.dust} Sternenstaub</div></div>
-    <button data-s="start" class="hl startbtn">${icon('exit')} Mit ${PLAYER_SHIPS[hangarSel].name} starten</button></div>
+    <div class="startcol"><div class="diffrow">${dbtns}</div><button data-s="start" class="hl startbtn">${icon('exit')} Mit ${PLAYER_SHIPS[hangarSel].name} starten</button></div></div>
     <div class="shipgrid">${cards}</div></div>`, (a, el) => {
     if (a === 'back') showMainMenu();
     if (a === 'sel') { hangarSel = el.dataset.k; showHangar(); }
+    if (a === 'var') {
+      hangarVar[el.dataset.b] = el.dataset.k;
+      const v = PLAYER_SHIPS[el.dataset.k];
+      if (meta.ships[v.base] && (v.variant === 'A' || meta.variants[el.dataset.k])) hangarSel = el.dataset.k;
+      showHangar();
+    }
+    if (a === 'diff') { meta.lastDiff = el.dataset.k; saveMeta(); showHangar(); }
     if (a === 'buyship') { if (buyShip(el.dataset.k)) { hangarSel = el.dataset.k; Sfx.play('buy'); } showHangar(); }
-    if (a === 'start') startRun(hangarSel);
+    if (a === 'start') startRun(hangarSel, meta.lastDiff || 'normal');
   });
 }
 
@@ -721,12 +761,13 @@ function showStats() {
 }
 
 const HELP_HTML = `
-  <h3>Ziel</h3><p>Fliehe durch 6 Sektoren vor der Hegemonie-Flotte und zerstöre im letzten Sektor ihr Flaggschiff. Jeder Sprung kostet Treibstoff, und die rote Flottenfront rückt mit jedem Sprung vor – trödle nicht!</p>
+  <h3>Ziel</h3><p>Fliehe durch 6 Sektoren vor der Hegemonie-Flotte und besiege im letzten Sektor ihr Flaggschiff – zweimal: Nach dem ersten Gefecht flieht es zu einem anderen Leuchtfeuer und stellt sich dort neu bemannt und schwerer bewaffnet. Jeder Sprung kostet Treibstoff, und die rote Flottenfront rückt mit jedem Sprung vor – trödle nicht! Am Ausgang jedes Sektors wählst du zwischen zwei Routen mit unterschiedlichem Charakter.</p>
   <h3>Steuerung</h3><ul>
     <li><b>Leertaste</b>: Pause (Befehle gehen auch pausiert) · <b>F</b>: doppelte Geschwindigkeit</li>
     <li><b>Crew</b>: Linksklick wählt aus (Shift: mehrere, oder Rahmen ziehen). Dann Links- oder Rechtsklick auf einen Raum, um sie dorthin zu schicken.</li>
     <li><b>Energie</b>: Linksklick auf ein System gibt Reaktorenergie, Rechtsklick (oder Shift) nimmt sie weg.</li>
     <li><b>Waffen</b>: Klick auf eine Waffe schaltet sie ein, weiterer Klick wählt ein Ziel (Raum auf dem Feindschiff). Waffen feuern automatisch, sobald sie geladen sind. Rechtsklick: Waffe aus. Tasten <b>1–4</b>. Shift+Klick auf Ziel: direkt nächste Waffe zielen.</li>
+    <li><b>Touch</b>: Tippen = Linksklick. Langes Drücken auf System, Waffe oder Crew = Rechtsklick (Energie weg, Waffe aus, Crew zur Auswahl hinzufügen). Langes Drücken auf dem Spielfeld zeigt Infos.</li>
     <li><b>J</b>: Sternenkarte / Springen · <b>U</b>: Schiff aufrüsten · <b>C</b>: Tarnen · <b>T</b>: Entern</li>
   </ul>
   <h3>Kampf</h3><ul>
@@ -740,7 +781,7 @@ const HELP_HTML = `
     <li><b>Türen & Luftschleusen</b>: Klicke eine Tür an, um sie zu öffnen oder zu schließen. Luftschleusen an den Längsseiten entlüften einzelne Räume – so erstickst du Feuer und Enterer (Vorsicht: auch deine Crew). Jeder Raum hat eigenen Sauerstoff, der durch offene Türen ausgeglichen wird. Höhere Stufen des Türsystems machen Türen stabiler; Feinde müssen geschlossene Türen aufbrechen.</li>
   </ul>
   <h3>Völker</h3><ul>${Object.values(RACES).map(r => `<li><b style="color:${r.color}">${r.name}</b>: ${r.desc}</li>`).join('')}</ul>
-  <h3>Dauerhafter Fortschritt</h3><p>Am Ende jedes Fluges erhältst du Sternenstaub ✦. Damit erforschst du im Hauptmenü dauerhafte Verbesserungen, schaltest neue Schiffe und Völker frei.</p>`;
+  <h3>Dauerhafter Fortschritt</h3><p>Am Ende jedes Fluges erhältst du Sternenstaub ✦. Damit erforschst du im Hauptmenü dauerhafte Verbesserungen, schaltest neue Schiffe und Völker frei. Jedes Schiff hat zwei weitere Varianten (B und C), die du über Quests freischaltest – die Aufgabe steht im Hangar. Der Schwierigkeitsgrad (Leicht/Normal/Schwer) verändert Gegner, Beute, Tempo der Flotte und den erhaltenen Sternenstaub.</p>`;
 
 function showHelp(inGame) {
   if (inGame) {
@@ -860,9 +901,20 @@ function canvasTip(x, y) {
   }
   return null;
 }
-let tipPt = null;
+let tipPt = null, tipTouch = false, tipTimer = null, touchTipUntil = 0;
 function initTips() {
-  window.addEventListener('pointermove', ev => { tipPt = { x: ev.clientX, y: ev.clientY }; updateTip(); });
+  window.addEventListener('pointermove', ev => { tipTouch = ev.pointerType === 'touch'; tipPt = { x: ev.clientX, y: ev.clientY }; updateTip(); });
+  window.addEventListener('pointerdown', ev => {
+    tipTouch = ev.pointerType === 'touch';
+    tipPt = { x: ev.clientX, y: ev.clientY };
+    if (tipTouch) {
+      clearTimeout(tipTimer);
+      const id = ev.pointerId;
+      tipTimer = setTimeout(() => { touchTipUntil = performance.now() + 3500; updateTip(); }, 450);
+      const cancel = e => { if (e.pointerId === id) { clearTimeout(tipTimer); window.removeEventListener('pointerup', cancel); } };
+      window.addEventListener('pointerup', cancel);
+    }
+  }, true);
   document.addEventListener('pointerleave', () => { tipPt = null; updateTip(); });
   window.addEventListener('blur', () => { tipPt = null; updateTip(); });
 }
@@ -870,7 +922,7 @@ function updateTip() {
   const tip = $('tooltip');
   if (!tip) return;
   let text = null;
-  if (tipPt && !(game.drag && game.drag.active)) {
+  if (tipPt && !(game.drag && game.drag.active) && (!tipTouch || performance.now() < touchTipUntil)) {
     const el = document.elementFromPoint(tipPt.x, tipPt.y);
     const t = el && el.closest && el.closest('[data-tip]');
     if (t) text = t.getAttribute('data-tip');

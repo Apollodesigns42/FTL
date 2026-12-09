@@ -24,8 +24,8 @@ const game = {
   hasModule(k) { return this.modules.includes(k); },
 };
 
-function scrapMult() { return game.hasModule('scrap') ? 1.15 : 1; }
-function priceMult() { return (1 - 0.1 * metaLvl('trade')) * (1 + 0.06 * (game.sector - 1)); }
+function scrapMult() { return (game.hasModule('scrap') ? 1.15 : 1) * diff().scrap * (curSec().scrapMul || 1); }
+function priceMult() { return (1 - 0.1 * metaLvl('trade')) * (1 + 0.06 * (game.sector - 1)) * diff().price; }
 function playerCrew() { return game.crew.filter(c => !c.dead && c.side === 'player'); }
 
 function placeShip(ship, pos) {
@@ -56,7 +56,7 @@ function addPlayerCrew(race, stationKey) {
 }
 
 // ---------- Neuer Flug ----------
-function startRun(shipKey) {
+function startRun(shipKey, diffKey) {
   const def = PLAYER_SHIPS[shipKey];
   Object.assign(game, {
     mode: 'play', paused: false, speed: 1, enemy: null, crew: [], selected: [],
@@ -64,10 +64,10 @@ function startRun(shipKey) {
     sector: 1, cargo: [], modules: [], inCombat: false, targeting: null, teleMode: false,
     pendingReward: null, atStore: null, bgPlanet: null, recentEvents: [], toasts: [], jumping: false,
     stats: { kills: 0, crewKills: 0, jumps: 0, sectors: 1, captured: 0 },
-    shipKey,
+    shipKey, diff: diffKey || (meta.lastDiff || 'normal'), sectorKey: 'grenz', route: ['grenz'], exitOpts: null, bossPhase: 1, bossNode: null, questsDone: [],
   });
   const p = new Ship({
-    side: 'player', name: def.name, cls: def.cls, layout: def.layout, color: def.color,
+    side: 'player', name: def.name, cls: def.cls, layout: def.layout, mirror: !!def.mirror, color: def.color,
     systems: Object.assign({}, def.systems),
     reactor: def.reactor + metaLvl('reactor'),
     hull: def.hull + 4 * metaLvl('hull'),
@@ -82,7 +82,7 @@ function startRun(shipKey) {
     if (metaLvl('veteran') >= 2) { c.setSkillLevel('repair', 1); c.setSkillLevel('combat', 1); }
   }
   if (metaLvl('extracrew')) addPlayerCrew(pick(unlockedRaces()));
-  game.scrap = def.scrap + 20 * metaLvl('scrap');
+  game.scrap = Math.max(0, def.scrap + 20 * metaLvl('scrap') + diff().startScrap);
   game.fuel = def.fuel + 3 * metaLvl('fuel');
   game.missiles = def.missiles + 3 * metaLvl('missiles');
   if (metaLvl('module')) game.modules.push(pick(Object.keys(MODULES)));
@@ -159,9 +159,12 @@ function endCombat(kind, extra) {
     if (kind === 'captured') { game.stats.kills++; game.stats.captured++; }
   }
   if (e.boss && (kind === 'destroyed' || kind === 'captured')) {
+    game.stats.won = true;
+    checkQuests();
     game.pendingReward = { t: 2.2, kind: 'victory' };
     return;
   }
+  checkQuests();
   game.pendingReward = { t: kind === 'destroyed' ? 1.3 : 0.2, kind, extra, enemy: e };
 }
 
@@ -170,7 +173,7 @@ function showReward(r) {
   let title = 'Sieg!', text = '';
   const fx = {};
   const s = game.sector;
-  const base = randInt(15, 24) + s * 9;
+  const base = randInt(15, 24) + s * 9; // Schwierigkeit und Sektor wirken über scrapMult() in applyFx
   if (r.kind === 'fled') {
     title = 'Gegner entkommen';
     text = 'Das feindliche Schiff ist in den Hyperraum gesprungen.';
@@ -198,12 +201,36 @@ function showReward(r) {
   });
 }
 
+// ---------- Quests ----------
+function runRecord() {
+  return { sector: game.sector, kills: game.stats.kills, captured: game.stats.captured, win: !!game.stats.won };
+}
+function checkQuests() {
+  if (!game.shipKey) return;
+  const base = PLAYER_SHIPS[game.shipKey].base;
+  const r = runRecord();
+  for (const k in SHIP_VARIANTS) {
+    const v = SHIP_VARIANTS[k];
+    if (v.base !== base || meta.variants[k]) continue;
+    if (questProgress(v.quest, r) >= v.quest.n) {
+      meta.variants[k] = true;
+      saveMeta();
+      game.toast(`Quest erfüllt! Neue Variante freigeschaltet: ${v.name}`, 'good');
+    }
+  }
+  const b = meta.best[base] = meta.best[base] || { sector: 0, kills: 0, captured: 0, win: 0 };
+  b.sector = Math.max(b.sector, r.sector); b.kills = Math.max(b.kills, r.kills); b.captured = Math.max(b.captured, r.captured); b.win = Math.max(b.win, r.win ? 1 : 0);
+  saveMeta();
+}
+
 // ---------- Spielende ----------
 function gameOver(win, reason) {
   if (game.mode !== 'play') return;
+  if (win) game.stats.won = true;
+  checkQuests();
   game.mode = 'over';
   game.inCombat = false;
-  const dust = Math.round(((game.sector - 1) * 15 + game.stats.kills * 4 + game.stats.crewKills + game.stats.jumps + (win ? 150 : 0)) * (1 + 0.15 * metaLvl('salvage')));
+  const dust = Math.round(((game.sector - 1) * 15 + game.stats.kills * 4 + game.stats.crewKills + game.stats.jumps + (win ? 150 : 0)) * (1 + 0.15 * metaLvl('salvage')) * diff().dust);
   meta.dust += dust;
   meta.stats.totalDust += dust;
   meta.stats.kills += game.stats.kills;
@@ -254,10 +281,11 @@ function step(dt) {
 
   if (e && !e.dead && game.inCombat) {
     if (e.hull <= 0) {
-      if (e.boss && e.phase === 1) bossNextPhase(e);
+      if (e.boss && e.phase === 1) bossRetreat(e);
       else endCombat('destroyed');
     } else if (e.initialCrew > 0 && !game.crew.some(c => c.side === 'enemy' && c.ship === e)) {
-      endCombat('captured');
+      if (e.boss && e.phase === 1) { game.stats.captured++; bossRetreat(e); }
+      else endCombat('captured');
     } else if (e.fleeing && e.ftl >= 1) {
       endCombat('fled');
     }
@@ -347,6 +375,11 @@ function initInput() {
     const hd = hitDoor(m.x, m.y, true);
     if (hd && !hitCrew(m.x, m.y)) { toggleDoor(hd.door); return; }
     game.drag = { x0: m.x, y0: m.y, x1: m.x, y1: m.y, active: false, shift: ev.shiftKey };
+    if (ev.pointerType === 'touch') {
+      // Langes Drücken auf dem Spielfeld: nur Info (Tooltip), keine Aktion
+      const d = game.drag;
+      setTimeout(() => { if (game.drag === d && !d.active) { d.longPress = true; } }, 450);
+    }
   });
   window.addEventListener('pointermove', ev => {
     if (!canvas) return;
@@ -363,7 +396,7 @@ function initInput() {
     const d = game.drag;
     if (!d || ev.button !== 0) return;
     game.drag = null;
-    if (game.mode !== 'play') return;
+    if (game.mode !== 'play' || d.longPress) return;
     if (d.active) {
       const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1), y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1);
       const inBox = playerCrew().filter(c => { const p = crewScreenPos(c); return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1; });
@@ -463,6 +496,15 @@ window.addEventListener('load', () => {
   showMainMenu();
   requestAnimationFrame(loop);
 });
+
+// Android-App: Zurück-Taste und Pausieren beim Verlassen der App
+window.androidBack = function () {
+  if (game.modal) { if (game.modal.closable) { closeModal(); return true; } return true; }
+  if (game.mode === 'play') { game.paused = !game.paused; return true; }
+  if (game.mode !== 'menu' || document.querySelector('#screen .menu.wide')) { showMainMenu(); return true; }
+  return false;
+};
+window.androidPause = function () { if (game.mode === 'play') game.paused = true; };
 
 function fitToWindow() {
   const el = document.getElementById('game');

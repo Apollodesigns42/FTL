@@ -1,0 +1,54 @@
+name: Android-APK bauen
+
+on:
+  push:
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Webdateien ins App-Paket kopieren
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          cp -r index.html style.css js android/app/src/main/assets/www/
+
+      - name: APK bauen
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+
+      - name: APK umbenennen
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Sternenflucht.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sternenflucht-APK
+          path: Sternenflucht.apk
+
+      - name: Als Release veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Sternenflucht APK (Build ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          files: Sternenflucht.apk
+          body: |
+            Automatisch gebaute Android-App von Sternenflucht (Branch ${{ github.ref_name }}).
+            Installation: APK auf dem Handy herunterladen und öffnen. Beim ersten Mal muss
+            „Installation aus unbekannten Quellen“ für den Browser erlaubt werden.
