@@ -689,7 +689,8 @@ function showResearch() {
     if (a === 'buy') { if (buyMetaUpgrade(el.dataset.k)) Sfx.play('buy'); showResearch(); }
     if (a === 'race') { if (buyRace(el.dataset.k)) Sfx.play('buy'); showResearch(); }
     if (a === 'reset') {
-      if (confirm('Wirklich allen dauerhaften Fortschritt löschen?')) { resetMeta(); showResearch(); }
+      if (el.dataset.armed) { resetMeta(); showResearch(); }
+      else { el.dataset.armed = '1'; el.textContent = 'Wirklich alles löschen? Nochmal klicken'; }
     }
   });
 }
