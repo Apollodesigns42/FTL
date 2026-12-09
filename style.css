@@ -351,3 +351,6 @@ button.big { font-size: 17px; padding: 11px 24px; min-width: 330px; justify-cont
   border-radius: 3px; box-shadow: 0 6px 20px rgba(0,0,0,.6); }
 #tooltip b { display: block; font-family: Orbitron, sans-serif; font-size: 12px; letter-spacing: .5px; color: #a8dcff; margin-bottom: 3px; }
 #tooltip div { color: #c4d2e6; }
+.doorbtns { display: flex; gap: 4px; }
+.doorbtns button { flex: 1; justify-content: center; }
+button.warnbtn { background: linear-gradient(180deg, #2a6a9a, #144a70); border-color: #6fd0ff; animation: warnpulse 1.4s infinite; }

@@ -294,10 +294,11 @@ function drawRoomsLive(ship, gfx) {
     const s = r.sys ? ship.systems[r.sys] : null;
     const powered = s && sysPowered(ship, r.sys);
     if (s && !powered) { ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(x, y, w, h); }
-    if (ship.oxygen < 40) {
-      ctx.fillStyle = `rgba(255,40,30,${(40 - ship.oxygen) / 40 * 0.28 * (0.6 + 0.4 * Math.sin(time * 5))})`;
+    if (r.o2 < 40) {
+      ctx.fillStyle = `rgba(255,40,30,${(40 - r.o2) / 40 * 0.28 * (0.6 + 0.4 * Math.sin(time * 5))})`;
       ctx.fillRect(x, y, w, h);
     }
+    if (r.o2 < 8) { ctx.fillStyle = `rgba(150,200,255,${(8 - r.o2) / 8 * 0.18})`; ctx.fillRect(x, y, w, h); }
     if (s) {
       if (s.damage >= s.level) {
         ctx.fillStyle = `rgba(220,40,30,${0.2 + 0.1 * Math.sin(time * 7)})`; ctx.fillRect(x, y, w, h);
@@ -492,30 +493,66 @@ function drawHiddenRooms(ship) {
   ctx.restore();
 }
 
+const DOOR_COL = [['#8a8f96', '#4a4f56'], ['#f0c25a', '#9a7426'], ['#f0a040', '#9a5a1a'], ['#e07a50', '#8a3a20'], ['#c9d4e0', '#6a7888']];
 function drawDoors(ship) {
   const T = TILE;
+  const lvl = Math.min(4, ship.doorLevel ? ship.doorLevel() : 1);
+  const hover = game.hoverDoor;
   for (const d of ship.doors) {
-    const near = game.crew.some(c => !c.dead && c.ship === ship && Math.abs(c.x - d.x) < 0.8 && Math.abs(c.y - d.y) < 0.8);
-    d.o = d.o == null ? 0 : d.o + clamp((near ? 1 : 0) - d.o, -frameDt * 6, frameDt * 6);
+    const open = ship.doorOpen ? ship.doorOpen(d) : false;
+    d.o = d.o == null ? 0 : d.o + clamp((open ? 1 : 0) - d.o, -frameDt * 6, frameDt * 6);
     const x = ship.ox + d.x * T, y = ship.oy + d.y * T;
-    const len = T * 0.78, th = 5;
+    const len = T * (d.ext ? 0.84 : 0.78), th = d.ext ? 7 : 4 + lvl * 0.8;
     ctx.save();
     ctx.translate(x, y);
     if (!d.v) ctx.rotate(Math.PI / 2);
+    // Rahmen
     ctx.fillStyle = '#0a0d12';
     ctx.fillRect(-th / 2 - 1.5, -len / 2 - 2, th + 3, len + 4);
+    if (d.ext) {
+      ctx.fillStyle = '#1a1d22';
+      ctx.fillRect(-th / 2 - 1.5, -len / 2 - 2, th + 3, len + 4);
+      for (let k = -len / 2; k < len / 2; k += 5) { ctx.fillStyle = '#e8c040'; ctx.fillRect(-th / 2 - 1.5, k, 1.5, 2.5); ctx.fillRect(th / 2, k + 2.5, 1.5, 2.5); }
+    }
     const pl = len / 2 * (1 - d.o);
-    if (pl > 0.3) {
+    if (d.broken > 0) {
+      ctx.fillStyle = '#5a3020';
+      ctx.fillRect(-th / 2, -len / 2, th, 3); ctx.fillRect(-th / 2, len / 2 - 3, th, 3);
+      if (Math.random() < frameDt * 6) spawnBurst(x, y, '#ffb050', 2, 50);
+    } else if (pl > 0.3) {
+      const c = d.ext ? ['#d8dee6', '#7a8492'] : DOOR_COL[lvl];
       const dg = ctx.createLinearGradient(-th / 2, 0, th / 2, 0);
-      dg.addColorStop(0, '#f0c25a'); dg.addColorStop(1, '#9a7426');
+      dg.addColorStop(0, c[0]); dg.addColorStop(1, c[1]);
       ctx.fillStyle = dg;
       ctx.fillRect(-th / 2, -len / 2, th, pl);
       ctx.fillRect(-th / 2, len / 2 - pl, th, pl);
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.fillRect(-th / 2, -len / 2 + pl - 1, th, 1);
       ctx.fillRect(-th / 2, len / 2 - pl, th, 1);
+      if (!d.ext && lvl >= 2) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; for (let k = 1; k < lvl; k++) ctx.fillRect(-th / 2 + k * th / lvl - 0.4, -len / 2, 0.8, len); }
+    }
+    // Manuell geöffnet / Hover
+    if (d.open && !d.broken && ship.side === 'player') {
+      ctx.fillStyle = d.ext ? '#5fd0ff' : '#7dff9a';
+      ctx.fillRect(-th / 2 - 1.5, -len / 2 - 3.5, th + 3, 2);
+      ctx.fillRect(-th / 2 - 1.5, len / 2 + 1.5, th + 3, 2);
+    }
+    if (hover === d) {
+      ctx.strokeStyle = '#6fe3ff'; ctx.lineWidth = 1.5;
+      ctx.shadowColor = '#6fe3ff'; ctx.shadowBlur = 8;
+      ctx.strokeRect(-th / 2 - 3.5, -len / 2 - 4, th + 7, len + 8);
     }
     ctx.restore();
+    // Lebensbalken bei Angriff
+    if (d.hp != null && ship.doorMaxHp && d.hp < ship.doorMaxHp() - 0.5 && !d.broken) bar(x - 10, y - 13, 20, 3, d.hp / ship.doorMaxHp(), '#f0c25a');
+    // Ausströmende Luft
+    if (d.ext && open && ship.rooms[d.a].o2 > 1 && Math.random() < frameDt * 25) {
+      const r = ship.rooms[d.a];
+      const sx = ship.ox + (r.x + Math.random() * r.w) * T, sy = ship.oy + (r.y + Math.random() * r.h) * T;
+      const dx = x - sx, dy = y - sy, dd = Math.hypot(dx, dy) || 1;
+      addP({ k: 'vapor', x: sx, y: sy, vx: dx / dd * 70, vy: dy / dd * 70, life: dd / 70 + 0.6, max: 1.2, size: rand(1.4, 2.6) });
+    }
+    if (d.ext && open && Math.random() < frameDt * 20) addP({ k: 'vapor', x: x + rand(-8, 8), y, vx: rand(-15, 15), vy: d.out * rand(40, 90), life: rand(0.5, 1), max: 1, size: rand(1.5, 3) });
   }
 }
 

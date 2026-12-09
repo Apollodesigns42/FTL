@@ -589,7 +589,7 @@ function buildShipGfx(ship, key) {
   // 8. Böden
   const floor = getFloorTile();
   const tint = { shields: [60, 140, 255], engines: [255, 140, 40], weapons: [255, 70, 60], oxygen: [120, 210, 255], medbay: [80, 230, 120],
-    teleporter: [90, 230, 255], cloak: [190, 110, 255], pilot: [255, 210, 90], sensors: [140, 255, 200] };
+    teleporter: [90, 230, 255], cloak: [190, 110, 255], pilot: [255, 210, 90], sensors: [140, 255, 200], doors: [240, 190, 80] };
   for (const r of rooms) {
     for (let i = 0; i < r.w; i++) for (let j = 0; j < r.h; j++) g.drawImage(floor, X(r.x + i), Y(r.y + j), T, T);
     const tc = r.sys ? tint[r.sys] : null;
@@ -746,6 +746,16 @@ function decorRoom(g, r, rx, ry, rw, rh, rnd, live, A) {
         for (let k = 0; k < 3; k++) { const a = k * TAU / 3; g.fillStyle = '#6fd6ff'; g.beginPath(); g.arc(px + Math.cos(a) * 11.3, py + Math.sin(a) * 11.3, 1.2, 0, TAU); g.fill(); }
         add(live.coils, px, py, { col: '#5fe0ff', pad: true });
       }
+      break;
+    }
+    case 'doors': {
+      g.strokeStyle = 'rgba(240,200,70,0.18)'; g.lineWidth = 2;
+      g.setLineDash([4, 4]); g.strokeRect(rx + 5, ry + 5, rw - 10, rh - 10); g.setLineDash([]);
+      decorConsole(g, rx + 4, ry + rh - 11, 16, 7);
+      addScr(rx + 5.5, ry + rh - 9.5, 13, 4, '#ffd060');
+      g.fillStyle = '#2a3038'; g.fillRect(rx + rw - 12, ry + 6, 7, 12);
+      g.fillStyle = '#d0a63a'; g.fillRect(rx + rw - 11, ry + 7, 5, 4);
+      g.fillStyle = '#c03030'; g.fillRect(rx + rw - 11, ry + 12, 5, 4);
       break;
     }
     case 'cloak': {

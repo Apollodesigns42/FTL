@@ -66,7 +66,7 @@ class Ship {
     this.facing = o.facing || (this.side === 'player' ? 1 : -1);
     this.rooms = L.map((r, i) => ({
       id: i, x: o.mirror ? W - r.x - r.w : r.x, y: r.y, w: r.w, h: r.h,
-      slot: r.slot, sys: null, fire: 0, fireT: 0, breach: 0,
+      slot: r.slot, sys: null, fire: 0, fireT: 0, breach: 0, o2: 100,
     }));
     this.computeDoors();
     this.systems = {};
@@ -113,13 +113,38 @@ class Ship {
           if (hi - lo >= 1) door = { x: lo + 0.5, y: ey, v: false };
         }
         if (door) {
+          Object.assign(door, { a: i, b: j, open: false, passT: 0, broken: 0, hp: null });
           this.adj[i].push({ to: j, door });
           this.adj[j].push({ to: i, door });
           this.doors.push(door);
         }
       }
     }
+    // Luftschleusen an den Längsseiten (oben/unten) jedes Raums mit Außenwand
+    this.airlocks = [];
+    const covered = (tx, ty) => this.rooms.some(o => tx >= o.x && tx < o.x + o.w && ty >= o.y && ty < o.y + o.h);
+    for (const r of this.rooms) {
+      const cols = [];
+      for (let tx = r.x; tx < r.x + r.w; tx++) cols.push(tx);
+      cols.sort((p, q) => Math.abs(p + 0.5 - (r.x + r.w / 2)) - Math.abs(q + 0.5 - (r.x + r.w / 2)));
+      let al = null;
+      for (const tx of cols) {
+        if (!covered(tx, r.y - 1)) { al = { x: tx + 0.5, y: r.y, v: false, out: -1 }; break; }
+        if (!covered(tx, r.y + r.h)) { al = { x: tx + 0.5, y: r.y + r.h, v: false, out: 1 }; break; }
+      }
+      if (al) {
+        Object.assign(al, { ext: true, a: r.id, b: -1, open: false, passT: 0, broken: 0, hp: null });
+        this.doors.push(al);
+        this.airlocks.push(al);
+      }
+    }
   }
+
+  // ---------- Türen ----------
+  doorLevel() { return this.sysCap('doors'); }
+  doorMaxHp() { return [10, 30, 55, 90, 140][Math.min(4, this.doorLevel())]; }
+  doorOpen(d) { return d.open || d.broken > 0 || d.passT > 0; }
+  setDoor(d, open) { if (d.broken > 0) return false; d.open = open; return true; }
 
   // ---------- Räume & Wege ----------
   slotPos(roomId, slot) {
@@ -355,19 +380,47 @@ class Ship {
       if (this.shieldT >= 1) { this.shieldLayers++; this.shieldT = 0; }
     } else this.shieldT = 0;
 
-    // Sauerstoff
-    const o2 = this.eff('oxygen');
-    let rate = o2 > 0 ? o2 * 2.5 : -0.8;
-    for (const r of this.rooms) {
-      if (r.breach > 0) rate -= 3.5;
-      if (r.fire > 0) rate -= 0.5;
+    // Türen
+    const dMax = this.doorMaxHp();
+    for (const d of this.doors) {
+      if (d.hp == null) d.hp = dMax;
+      d.hp = Math.min(d.hp, dMax);
+      if (d.passT > 0) d.passT -= dt;
+      if (d.broken > 0) { d.broken -= dt; if (d.broken <= 0) { d.broken = 0; d.hp = dMax; } }
+      else if (!d.attacked) d.hp = Math.min(dMax, d.hp + dMax * 0.08 * dt);
+      d.attacked = false;
     }
-    this.oxygen = clamp(this.oxygen + rate * dt, 0, 100);
+    for (const c of game.crew) {
+      if (c.dead || c.ship !== this || c.side !== this.side || !c.path.length) continue;
+      for (const d of this.doors) if (!d.ext && Math.abs(c.x - d.x) < 0.7 && Math.abs(c.y - d.y) < 0.7) d.passT = 0.35;
+    }
+
+    // Sauerstoff pro Raum
+    const o2 = this.eff('oxygen');
+    const gain = o2 > 0 ? o2 * 3 : -0.8;
+    for (const r of this.rooms) {
+      let rate = gain;
+      if (r.breach > 0) rate -= 12;
+      if (r.fire > 0) rate -= 1.2;
+      r.o2 = clamp(r.o2 + rate * dt, 0, 100);
+    }
+    const k = Math.min(1, 2.5 * dt) * 0.5;
+    for (const d of this.doors) {
+      if (!this.doorOpen(d)) continue;
+      const A = this.rooms[d.a];
+      if (d.ext) { A.o2 = Math.max(0, A.o2 - 35 * dt); continue; }
+      const B = this.rooms[d.b];
+      const f = (A.o2 - B.o2) * k;
+      A.o2 -= f; B.o2 += f;
+    }
+    let tot = 0, area = 0;
+    for (const r of this.rooms) { tot += r.o2 * r.w * r.h; area += r.w * r.h; }
+    this.oxygen = tot / area;
 
     // Feuer
     for (const r of this.rooms) {
       if (r.fire <= 0) continue;
-      if (this.oxygen < 8) r.fire -= 10 * dt;
+      if (r.o2 < 12) r.fire -= 14 * dt;
       else r.fire = Math.min(100, r.fire + 2.5 * dt);
       if (r.fire <= 0) { r.fire = 0; continue; }
       if (r.sys) {
@@ -381,7 +434,7 @@ class Ship {
       for (const c of this.crewIn(r.id)) if (!c.R.fireImmune) c.hurt(5 * dt * (0.5 + r.fire / 200), 'fire');
       if (Math.random() < 0.02 * dt * (r.fire / 100) * 3) {
         const n = pick(this.adj[r.id]);
-        if (n && this.oxygen > 15) {
+        if (n && this.doorOpen(n.door) && this.rooms[n.to].o2 > 15) {
           const nr = this.rooms[n.to];
           if (nr.fire <= 0) nr.fire = 25;
         }
@@ -440,7 +493,7 @@ function moveCrew(c, room, quiet) {
   }
   const steps = ship.findPath(c.room, room);
   if (steps === null) return false;
-  c.path = steps.map(s => ({ x: s.door.x, y: s.door.y, room: s.to }));
+  c.path = steps.map(s => ({ x: s.door.x, y: s.door.y, room: s.to, door: s.door }));
   const sp = ship.slotPos(room, slot);
   c.path.push({ x: sp.x, y: sp.y, room });
   c.droom = room; c.dslot = slot;
@@ -494,7 +547,20 @@ function updateCrew(c, dt) {
   const ship = c.ship;
   if (c.hitFlash > 0) c.hitFlash -= dt;
 
-  if (c.path.length) {
+  c.atDoor = false;
+  const pd = c.path.length ? c.path[0] : null;
+  if (pd && pd.door && c.side !== ship.side && !ship.doorOpen(pd.door) && Math.hypot(pd.x - c.x, pd.y - c.y) < 0.55) {
+    // Geschlossene feindliche Tür: aufbrechen (oder Verteidiger bekämpfen)
+    c.atDoor = true;
+    const foes = ship.crewIn(c.room).filter(o => o.side !== c.side && (!o.moving || o.atDoor));
+    if (foes.length) crewAct(c, dt);
+    else {
+      c.action = 'door';
+      pd.door.attacked = true;
+      pd.door.hp -= 7 * c.R.combat * (1 + 0.2 * c.skill('combat')) * dt;
+      if (pd.door.hp <= 0) { pd.door.hp = 0; pd.door.broken = 15; }
+    }
+  } else if (c.path.length) {
     const p = c.path[0];
     const dx = p.x - c.x, dy = p.y - c.y;
     const d = Math.hypot(dx, dy);
@@ -511,7 +577,8 @@ function updateCrew(c, dt) {
   }
 
   // Sauerstoff
-  if (!c.R.noO2 && ship.oxygen < 15) c.hurt((15 - ship.oxygen) / 15 * 5 * dt, 'o2');
+  const ro2 = ship.rooms[c.room].o2;
+  if (!c.R.noO2 && ro2 < 15) c.hurt((15 - ro2) / 15 * 5 * dt, 'o2');
   if (c.dead) return;
   // Regeneration & Heilung
   if (c.R.regen) c.hp = Math.min(c.maxHp, c.hp + c.R.regen * dt);
@@ -529,7 +596,7 @@ function crewAct(c, dt) {
   const ship = c.ship;
   const room = ship.rooms[c.room];
   const sys = room.sys ? ship.systems[room.sys] : null;
-  const hostiles = ship.crewIn(c.room).filter(o => o.side !== c.side && !o.moving);
+  const hostiles = ship.crewIn(c.room).filter(o => o.side !== c.side && (!o.moving || o.atDoor));
   const rep = c.R.repair * (1 + 0.2 * c.skill('repair'));
 
   if (hostiles.length) {

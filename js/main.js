@@ -278,6 +278,30 @@ function hitRoom(x, y) {
   }
   return null;
 }
+function hitDoor(x, y, onlyPlayer) {
+  let best = null, bd = 8;
+  for (const ship of [game.player, game.enemy]) {
+    if (!ship || ship.dead || (onlyPlayer && ship !== game.player)) continue;
+    for (const d of ship.doors) {
+      const dd = Math.hypot(ship.ox + d.x * TILE - x, ship.oy + d.y * TILE - y);
+      if (dd < bd) { bd = dd; best = { ship, door: d }; }
+    }
+  }
+  return best;
+}
+function toggleDoor(d) {
+  const p = game.player;
+  if (p.doorLevel() <= 0) { game.toast('Türsystem ausgefallen – Türen lassen sich nicht steuern.', 'bad'); return; }
+  if (d.broken > 0) { game.toast('Diese Tür ist aufgebrochen und repariert sich gerade.', 'bad'); return; }
+  p.setDoor(d, !d.open);
+  Sfx.play('click');
+}
+function setAllDoors(ext, open) {
+  const p = game.player;
+  if (p.doorLevel() <= 0) { game.toast('Türsystem ausgefallen – Türen lassen sich nicht steuern.', 'bad'); return; }
+  for (const d of p.doors) if (!!d.ext === ext) p.setDoor(d, open);
+  Sfx.play('click');
+}
 function hitCrew(x, y) {
   let best = null, bd = 14;
   for (const c of game.crew) {
@@ -320,12 +344,16 @@ function initInput() {
       game.teleMode = false;
       return;
     }
+    const hd = hitDoor(m.x, m.y, true);
+    if (hd && !hitCrew(m.x, m.y)) { toggleDoor(hd.door); return; }
     game.drag = { x0: m.x, y0: m.y, x1: m.x, y1: m.y, active: false, shift: ev.shiftKey };
   });
   window.addEventListener('pointermove', ev => {
     if (!canvas) return;
     const m = canvasPos(ev);
     game.hover = hitRoom(m.x, m.y);
+    const hd = game.mode === 'play' && !game.targeting && !game.teleMode ? hitDoor(m.x, m.y, true) : null;
+    game.hoverDoor = hd ? hd.door : null;
     if (game.drag) {
       game.drag.x1 = m.x; game.drag.y1 = m.y;
       if (Math.hypot(m.x - game.drag.x0, m.y - game.drag.y0) > 6) game.drag.active = true;

@@ -65,10 +65,11 @@ const SYSTEMS = {
   medbay:     { name: 'Krankenstation', icon: '✚',  max: 3, base: 30, mann: false, powered: true,  desc: 'Heilt Crew im Raum. Höhere Stufen heilen schneller.', install: 60 },
   teleporter: { name: 'Teleporter',     icon: '⇄',  max: 3, base: 40, mann: false, powered: true,  desc: 'Beamt Crew aus dem Teleporterraum auf das Feindschiff. Höhere Stufen: kürzere Abklingzeit.', install: 85 },
   cloak:      { name: 'Tarnfeld',       icon: '◌',  max: 3, base: 45, mann: false, powered: true,  desc: 'Kurzzeitig getarnt: +60 % Ausweichen, Feindwaffen laden nicht.', install: 95 },
+  doors:      { name: 'Türsystem',      icon: '🚪', max: 4, base: 22, mann: false, powered: false, desc: 'Steuert Türen und Luftschleusen. Jede Stufe macht die Türen stabiler – Eindringlinge brauchen länger, um sie aufzubrechen.' },
   pilot:      { name: 'Cockpit',        icon: '🧭', max: 3, base: 25, mann: true,  powered: false, desc: 'Muss besetzt sein, um auszuweichen und zu springen. Ab Stufe 2: Autopilot (halbe Ausweichchance).' },
   sensors:    { name: 'Sensoren',       icon: '👁️', max: 3, base: 25, mann: false, powered: false, desc: '1: feindliche Crew sichtbar · 2: feindliche Waffenladung · 3: Leuchtfeuer auf der Karte.' },
 };
-const SYS_ORDER = ['shields', 'engines', 'weapons', 'oxygen', 'medbay', 'teleporter', 'cloak', 'pilot', 'sensors'];
+const SYS_ORDER = ['shields', 'engines', 'weapons', 'oxygen', 'medbay', 'teleporter', 'cloak', 'doors', 'pilot', 'sensors'];
 const ENGINE_EVADE = [0, 5, 10, 15, 20, 25, 28, 31, 35];
 
 function upgradeCost(key, lvl) { return Math.round(SYSTEMS[key].base * (0.5 + lvl * 0.4)); }
@@ -125,7 +126,7 @@ const LAYOUTS = {
   A: [
     { x: 0, y: 1, w: 2, h: 2, slot: 'engines' },
     { x: 2, y: 0, w: 2, h: 1, slot: 'oxygen' },
-    { x: 2, y: 1, w: 2, h: 2, slot: null },
+    { x: 2, y: 1, w: 2, h: 2, slot: 'doors' },
     { x: 2, y: 3, w: 2, h: 1, slot: 'medbay' },
     { x: 4, y: 0, w: 2, h: 1, slot: 'sensors' },
     { x: 4, y: 1, w: 2, h: 2, slot: 'shields' },
@@ -138,7 +139,7 @@ const LAYOUTS = {
   B: [
     { x: 0, y: 1, w: 2, h: 2, slot: 'engines' },
     { x: 2, y: 0, w: 2, h: 1, slot: 'medbay' },
-    { x: 2, y: 1, w: 2, h: 2, slot: null },
+    { x: 2, y: 1, w: 2, h: 2, slot: 'doors' },
     { x: 2, y: 3, w: 2, h: 2, slot: 'teleporter' },
     { x: 4, y: 0, w: 2, h: 2, slot: 'shields' },
     { x: 4, y: 2, w: 2, h: 1, slot: 'oxygen' },
@@ -155,7 +156,7 @@ const LAYOUTS = {
     { x: 1, y: 0, w: 2, h: 1, slot: 'medbay' },
     { x: 1, y: 3, w: 2, h: 1, slot: 'sensors' },
     { x: 3, y: 0, w: 2, h: 1, slot: 'shields' },
-    { x: 3, y: 1, w: 2, h: 2, slot: null },
+    { x: 3, y: 1, w: 2, h: 2, slot: 'doors' },
     { x: 3, y: 3, w: 2, h: 1, slot: 'oxygen' },
     { x: 5, y: 1, w: 2, h: 2, slot: 'engines' },
     { x: 5, y: 0, w: 2, h: 1, slot: 'teleporter' },
@@ -165,7 +166,7 @@ const LAYOUTS = {
   D: [
     { x: 0, y: 1, w: 1, h: 2, slot: 'pilot' },
     { x: 1, y: 0, w: 3, h: 1, slot: 'weapons' },
-    { x: 1, y: 1, w: 2, h: 2, slot: null },
+    { x: 1, y: 1, w: 2, h: 2, slot: 'doors' },
     { x: 1, y: 3, w: 3, h: 1, slot: 'shields' },
     { x: 3, y: 1, w: 2, h: 2, slot: 'sensors' },
     { x: 4, y: 0, w: 2, h: 1, slot: 'medbay' },
@@ -181,37 +182,37 @@ const LAYOUTS = {
 const PLAYER_SHIPS = {
   aurora: {
     name: 'Aurora', cls: 'Forschungskreuzer', layout: 'A', color: '#4f7fd6', hull: 32, reactor: 9, cost: 0,
-    systems: { shields: 2, engines: 2, weapons: 3, oxygen: 1, medbay: 1, pilot: 1, sensors: 1 },
+    systems: { shields: 2, engines: 2, weapons: 3, oxygen: 1, medbay: 1, pilot: 1, sensors: 1, doors: 1 },
     weapons: ['pulse2', 'dart'], crew: [['mensch', 'pilot'], ['mensch', 'engines'], ['kryll', 'weapons']],
     missiles: 8, fuel: 16, scrap: 50, desc: 'Ausgewogenes Allzweckschiff mit Laser und Raketen.'
   },
   bastion: {
     name: 'Bastion', cls: 'Schwerer Geleitkreuzer', layout: 'B', color: '#8a96a0', hull: 34, reactor: 9, cost: 120,
-    systems: { shields: 4, engines: 1, weapons: 2, oxygen: 1, medbay: 1, pilot: 1, sensors: 1 },
+    systems: { shields: 4, engines: 1, weapons: 2, oxygen: 1, medbay: 1, pilot: 1, sensors: 1, doors: 2 },
     weapons: ['heavy', 'pulse1'], crew: [['golemit', 'pilot'], ['golemit', 'shields'], ['mensch', 'weapons']],
     missiles: 4, fuel: 16, scrap: 35, desc: 'Zwei Schildschichten ab Start und eine felsenfeste Golemiten-Crew – aber nur leichte Bewaffnung und langsame Triebwerke.'
   },
   hammer: {
     name: 'Hammer', cls: 'Raketenfregatte', layout: 'A', color: '#c0603a', hull: 28, reactor: 10, cost: 150,
-    systems: { shields: 2, engines: 2, weapons: 4, oxygen: 1, medbay: 1, pilot: 1, sensors: 1 },
+    systems: { shields: 2, engines: 2, weapons: 4, oxygen: 1, medbay: 1, pilot: 1, sensors: 1, doors: 1 },
     weapons: ['dart', 'incend', 'pulse1'], crew: [['mensch', 'pilot'], ['mechanoid', 'engines'], ['mensch', 'weapons']],
     missiles: 18, fuel: 14, scrap: 15, desc: 'Viele Raketen, die Schilde ignorieren – plus ein leichter Laser als Reserve.'
   },
   konstrukt: {
     name: 'Konstrukt', cls: 'Automatenschiff', layout: 'B', color: '#6ca0b8', hull: 30, reactor: 8, cost: 180,
-    systems: { shields: 2, engines: 2, weapons: 3, pilot: 2, sensors: 2 },
+    systems: { shields: 2, engines: 2, weapons: 3, pilot: 2, sensors: 2, doors: 1 },
     weapons: ['ion1', 'heavy', 'pulse1'], crew: [['mechanoid', 'pilot'], ['mechanoid', 'weapons'], ['mechanoid', 'engines']],
     missiles: 6, fuel: 16, scrap: 40, desc: 'Kein Sauerstoff, keine Krankenstation – nur Mechanoiden an Bord. Autopilot ab Start.'
   },
   phantom: {
     name: 'Phantom', cls: 'Tarnfregatte', layout: 'B', color: '#7a5fc0', hull: 26, reactor: 10, cost: 200,
-    systems: { shields: 2, engines: 3, weapons: 3, oxygen: 1, medbay: 1, pilot: 1, sensors: 2, cloak: 1 },
+    systems: { shields: 2, engines: 3, weapons: 3, oxygen: 1, medbay: 1, pilot: 1, sensors: 2, cloak: 1, doors: 1 },
     weapons: ['beam1', 'pulse1'], crew: [['sylphe', 'pilot'], ['voltari', 'shields'], ['mensch', 'weapons']],
     missiles: 4, fuel: 16, scrap: 20, desc: 'Tarnfeld und schnelle Triebwerke. Schlag zu und verschwinde.'
   },
   schwarm: {
     name: 'Schwarmträger', cls: 'Enterschiff', layout: 'A', color: '#7fae3a', hull: 30, reactor: 9, cost: 220,
-    systems: { shields: 2, engines: 2, weapons: 2, oxygen: 1, medbay: 1, pilot: 1, sensors: 1, teleporter: 1 },
+    systems: { shields: 2, engines: 2, weapons: 2, oxygen: 1, medbay: 1, pilot: 1, sensors: 1, teleporter: 1, doors: 1 },
     weapons: ['ion1', 'pulse1'], crew: [['kryll', 'pilot'], ['kryll', 'teleporter'], ['kryll', 'teleporter'], ['mensch', 'weapons']],
     missiles: 4, fuel: 16, scrap: 40, desc: 'Teleporter und drei Kryll-Krieger. Kapere Schiffe, statt sie zu zerstören.'
   },

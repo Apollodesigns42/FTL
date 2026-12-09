@@ -222,6 +222,15 @@ function enemyShipAI(ship, player, dt) {
       ship.teleCd = 45;
     }
   }
+  // Türen: Räume mit Feuer oder Eindringlingen ohne eigene Crew entlüften
+  if (ship.doorLevel() > 0) {
+    for (const d of ship.airlocks) {
+      const here = ship.crewIn(d.a);
+      const own = here.some(c => c.side === ship.side) || game.crew.some(c => !c.dead && c.ship === ship && c.side === ship.side && c.droom === d.a);
+      const foes = here.some(c => c.side !== ship.side);
+      ship.setDoor(d, !own && (ship.rooms[d.a].fire > 0 || foes));
+    }
+  }
   // Flucht
   if (!ship.boss && ship.canFlee && !ship.fleeing && ship.hull <= ship.maxHull * 0.35) {
     ship.fleeing = true;
@@ -321,7 +330,7 @@ function genEnemy(sector, opts) {
     if (used >= budget) break;
   }
   if (!weapons.length) weapons.push('pulse1');
-  const systems = { shields, engines, weapons: Math.max(used, 1), oxygen: 1, pilot: s >= 4 ? 2 : 1, sensors: 1 };
+  const systems = { shields, engines, weapons: Math.max(used, 1), oxygen: 1, pilot: s >= 4 ? 2 : 1, sensors: 1, doors: clamp(1 + Math.floor(s / 2.5), 1, 3) };
   if (s >= 2 || chance(0.5)) systems.medbay = 1;
   if (s >= 3 && chance(0.2)) systems.teleporter = 1;
   if (s >= 4 && chance(0.25)) systems.cloak = 1;
@@ -363,7 +372,7 @@ function spawnEnemyCrew(ship, n, races, skillLvl) {
 function genBoss() {
   const ship = new Ship({
     side: 'enemy', name: 'Flaggschiff „Unerbittlich“', layout: 'D', mirror: false, facing: -1,
-    systems: { shields: 6, engines: 2, weapons: 8, oxygen: 2, pilot: 3, sensors: 3, medbay: 2, teleporter: 1, cloak: 0 },
+    systems: { shields: 6, engines: 2, weapons: 8, oxygen: 2, pilot: 3, sensors: 3, medbay: 2, teleporter: 1, cloak: 0, doors: 3 },
     reactor: 22, hull: 24, weapons: ['heavy', 'pulse2', 'ion1', 'dart'], color: '#8a2a30', missiles: 30, boss: true,
   });
   ship.salvo = true;

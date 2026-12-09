@@ -74,6 +74,8 @@ function uiCommand(cmd) {
       for (const c of playerCrew()) if (c.ship === p && c.station) moveCrew(c, c.station.room, true);
       break;
     case 'help': showHelp(true); break;
+    case 'doorsin': setAllDoors(false, !p.doors.some(d => !d.ext && d.open)); break;
+    case 'doorsout': setAllDoors(true, !p.airlocks.some(d => d.open)); break;
   }
 }
 
@@ -181,7 +183,7 @@ function uiRefresh() {
     </div>`;
 
   // Crew
-  const ACT = { man: 'besetzt Station', repair: 'repariert', fire: 'löscht Feuer', breach: 'flickt Bresche', fight: 'kämpft', sabotage: 'sabotiert', walk: 'unterwegs', idle: 'bereit' };
+  const ACT = { door: 'bricht Tür auf', man: 'besetzt Station', repair: 'repariert', fire: 'löscht Feuer', breach: 'flickt Bresche', fight: 'kämpft', sabotage: 'sabotiert', walk: 'unterwegs', idle: 'bereit' };
   let ch = `<div class="ptitle" data-tip="Crew\nAnklicken zum Auswählen (Shift: mehrere), dann einen Raum anklicken. Fertigkeitssymbole zeigen erreichte Stufen.">${icon('crew')} CREW <small>${playerCrew().length}/${MAX_CREW}</small></div>`;
   for (const c of playerCrew()) {
     const sel = game.selected.includes(c);
@@ -286,6 +288,13 @@ function uiRefresh() {
     const cd = p.teleCd > 0 ? ` (${Math.ceil(p.teleCd)}s)` : '';
     ah += `<button data-act="cmd" data-cmd="tele" data-tip="Entern (T)\nBeamt alle Crewmitglieder im Teleporterraum auf das Feindschiff. Danach einen Feindraum anklicken." class="act ${game.teleMode ? 'hl' : ''}" ${!game.inCombat || p.teleCd > 0 ? 'disabled' : ''}>${icon('teleporter')} Entern${cd} <kbd>T</kbd></button>`;
     if (away) ah += `<button data-act="cmd" data-cmd="recall" data-tip="Zurückholen\nHolt eure Enterer zurück an Bord." class="act" ${p.teleCd > 0 ? 'disabled' : ''}>${icon('teleporter')} Zurückholen${cd}</button>`;
+  }
+  if (p.has('doors')) {
+    const inOpen = p.doors.some(d => !d.ext && d.open), outOpen = p.airlocks.some(d => d.open);
+    ah += `<div class="doorbtns">
+      <button data-act="cmd" data-cmd="doorsin" class="act ${inOpen ? 'hl' : ''}" data-tip="Innentüren ${inOpen ? 'schließen' : 'öffnen'}\nOffene Innentüren verteilen die Luft zwischen den Räumen – und lassen Feuer übergreifen. Einzelne Türen: direkt im Schiff anklicken." ${p.doorLevel() <= 0 ? 'disabled' : ''}>${icon('doors')} Innen ${inOpen ? 'zu' : 'auf'}</button>
+      <button data-act="cmd" data-cmd="doorsout" class="act ${outOpen ? 'warnbtn' : ''}" data-tip="Luftschleusen ${outOpen ? 'schließen (wieder belüften)' : 'öffnen (entlüften)'}\nOffene Schleusen lassen die Luft der Räume ins All. Erstickt Feuer und Eindringlinge – aber auch eure Crew! Einzelne Schleusen: an der Außenwand anklicken." ${p.doorLevel() <= 0 ? 'disabled' : ''}>${icon('oxygenDrop')} ${outOpen ? 'Belüften' : 'Entlüften'}</button>
+    </div>`;
   }
   if (game.inCombat) {
     if (!p.pilotOk()) ah += `<div class="warn">${icon('pilot')} Cockpit unbesetzt – kein Ausweichen, kein FTL!</div>`;
@@ -728,6 +737,7 @@ const HELP_HTML = `
     <li>Tötest du die gesamte feindliche Crew (per Teleporter), kaperst du das Schiff – mit besserer Beute.</li>
     <li>Verteidiger kämpfen auf dem eigenen Schiff 30 % stärker (Heimvorteil). Schicke mehrere Crewmitglieder gleichzeitig gegen Enterer.</li>
     <li>Ist der FTL-Antrieb geladen, kannst du jederzeit aus einem Kampf fliehen.</li>
+    <li><b>Türen & Luftschleusen</b>: Klicke eine Tür an, um sie zu öffnen oder zu schließen. Luftschleusen an den Längsseiten entlüften einzelne Räume – so erstickst du Feuer und Enterer (Vorsicht: auch deine Crew). Jeder Raum hat eigenen Sauerstoff, der durch offene Türen ausgeglichen wird. Höhere Stufen des Türsystems machen Türen stabiler; Feinde müssen geschlossene Türen aufbrechen.</li>
   </ul>
   <h3>Völker</h3><ul>${Object.values(RACES).map(r => `<li><b style="color:${r.color}">${r.name}</b>: ${r.desc}</li>`).join('')}</ul>
   <h3>Dauerhafter Fortschritt</h3><p>Am Ende jedes Fluges erhältst du Sternenstaub ✦. Damit erforschst du im Hauptmenü dauerhafte Verbesserungen, schaltest neue Schiffe und Völker frei.</p>`;
@@ -763,7 +773,7 @@ function showGameOver(win, reason, dust) {
 }
 
 // ---------- Tooltips ----------
-const ACT_NAMES = { man: 'besetzt eine Station', repair: 'repariert', fire: 'löscht Feuer', breach: 'flickt eine Bresche', fight: 'kämpft', sabotage: 'sabotiert', walk: 'unterwegs', idle: 'bereit' };
+const ACT_NAMES = { door: 'bricht eine Tür auf', man: 'besetzt eine Station', repair: 'repariert', fire: 'löscht Feuer', breach: 'flickt eine Bresche', fight: 'kämpft', sabotage: 'sabotiert', walk: 'unterwegs', idle: 'bereit' };
 function crewTip(c) {
   const sk = Object.keys(SKILLS).map(k => `${SKILLS[k].name} ${c.skill(k)}`).join(' · ');
   return `${c.name} (${c.R.name}${c.side === 'enemy' ? ', Feind' : ''})\nGesundheit ${Math.ceil(c.hp)}/${c.maxHp} · ${ACT_NAMES[c.action] || ''}\n${sk}\n${c.R.desc}`;
@@ -789,12 +799,12 @@ function roomTip(ship, r) {
     let st = `Energie ${ship.eff(r.sys)}/${s.level}`;
     if (s.damage) st += ` · ${s.damage} beschädigt`;
     if (s.ion) st += ` · ${s.ion} ionisiert`;
-    lines.push(st);
+    lines.push(st + ` · Luft ${Math.round(r.o2)} %`);
     const m = ship.manning[r.sys];
     if (m && enemyVisible(ship)) lines.push(`Besetzt von ${m.name}`);
     lines.push(SYSTEMS[r.sys].desc);
   } else if (r.slot) lines.push(`Leerer Raum`, `Hier kann ${SYSTEMS[r.slot].name} installiert werden (im Laden).`);
-  else lines.push('Korridor');
+  else lines.push('Korridor', `Luft ${Math.round(r.o2)} %`);
   if (r.fire > 0) lines.push('FEUER: verletzt Crew und beschädigt Systeme. Crew im Raum löscht es.');
   if (r.breach > 0) lines.push('HÜLLENBRESCHE: Sauerstoff entweicht. Crew im Raum flickt sie.');
   if (!own && !enemyVisible(ship)) lines.push('Sensoren offline: Crew nicht sichtbar.');
@@ -805,6 +815,17 @@ function roomTip(ship, r) {
   else lines.push('Tipp: Waffe anklicken und dann diesen Raum, um ihn anzugreifen.');
   return lines.join('\n');
 }
+function doorTip(ship, d) {
+  const own = ship.side === 'player';
+  const lvl = ship.doorLevel();
+  const state = d.broken > 0 ? `aufgebrochen (repariert sich in ${Math.ceil(d.broken)} s)` : ship.doorOpen(d) ? 'offen' : 'geschlossen';
+  if (d.ext) {
+    const r = ship.rooms[d.a];
+    const rn = r.sys ? SYSTEMS[r.sys].name : 'Korridor';
+    return `Luftschleuse – ${rn}${own ? '' : ' (Feind)'}\nZustand: ${state} · Luft im Raum ${Math.round(r.o2)} %\nOffen: Die Luft des Raums entweicht ins All. Feuer erstickt, Eindringlinge (und eigene Crew) ersticken.${own ? '\nKlicken: ' + (d.open ? 'schließen und wieder belüften' : 'öffnen und Raum entlüften') : ''}`;
+  }
+  return `Tür (Türsystem Stufe ${lvl})${own ? '' : ' (Feind)'}\nZustand: ${state} · Haltbarkeit ${Math.ceil(d.hp || 0)}/${ship.doorMaxHp()}\nGeschlossene Türen halten Luft und Feuer zurück. Feindliche Crew muss sie aufbrechen; eigene Crew geht einfach durch.${own ? '\nKlicken: ' + (d.open ? 'schließen' : 'dauerhaft öffnen') : ''}`;
+}
 function canvasTip(x, y) {
   // Crew
   let best = null, bd = 13;
@@ -814,6 +835,8 @@ function canvasTip(x, y) {
     if (d < bd) { bd = d; best = c; }
   }
   if (best) return crewTip(best) + (best.side === 'player' ? '\nKlicken zum Auswählen.' : '');
+  const hd = hitDoor(x, y);
+  if (hd) return doorTip(hd.ship, hd.door);
   for (const ship of [game.player, game.enemy]) {
     if (!ship || ship.dead) continue;
     const gfx = getShipGfx(ship);
