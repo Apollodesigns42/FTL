@@ -207,7 +207,7 @@ function uiRefresh() {
     }).join('');
     const away = c.ship !== p ? '<span class="away">AN BORD FEIND</span>' : '';
     const f = c.hp / c.maxHp;
-    ch += `<div class="crew ${sel ? 'sel' : ''} act-${c.action}" data-act="crew" data-id="${c.id}" data-tip="${esc(crewTip(c))}">
+    ch += `<div class="crew ${sel ? 'sel' : ''} act-${c.action} ${c.hp / c.maxHp < 0.35 ? 'lowhp' : ''}" data-act="crew" data-id="${c.id}" data-tip="${esc(crewTip(c))}">
       <img class="portrait" src="${crewPortrait(c)}" alt="">
       <div class="cinfo"><div class="cname">${esc(c.name)} <small>${c.R.name}</small></div>
       <div class="hpbar"><i style="width:${f * 100}%" class="${f > 0.6 ? 'g' : f > 0.3 ? 'y' : 'r'}"></i></div>
@@ -253,9 +253,9 @@ function uiRefresh() {
     const s = p.systems[k];
     if (!s) continue;
     const L = s.level, D = s.damage, I = s.ion;
-    const E = p.eff(k), B = SYSTEMS[k].powered ? Math.min(p.bonus(k), E) : 0;
+    const E = p.effBase(k), B = SYSTEMS[k].powered ? Math.min(p.bonus(k), E) : 0, MB = p.mannBonus(k);
     const usable = Math.max(0, L - D - I);
-    let bars = '';
+    let bars = MB ? '<span class="bar mannb"></span>' : '';
     for (let i = L - 1; i >= 0; i--) {
       let cls;
       if (i < E) cls = SYSTEMS[k].powered ? (i >= E - B ? 'bonus' : 'on') : 'on';
@@ -265,10 +265,10 @@ function uiRefresh() {
       bars += `<span class="bar ${cls}"></span>`;
     }
     const st = D >= L ? 'dead' : D > 0 ? 'dmg' : I > 0 ? 'ion' : E > 0 || !SYSTEMS[k].powered ? 'ok' : 'off';
-    const manned = p.manning[k] ? '<span class="mann" data-tip="Besetzt\nEin Crewmitglied bedient dieses System und gibt einen Bonus."></span>' : '';
+    const manned = p.manning[k] ? `<span class="mann" data-tip="Besetzt von ${esc(p.manning[k].name)}\n${k === 'weapons' ? 'Waffen laden schneller.' : 'Wirkt wie eine zusätzliche Stufe (hellblauer Balken).'}"></span>` : '';
     const clickable = SYSTEMS[k].powered && k !== 'weapons';
     sh += `<div class="sys ${clickable ? 'click' : ''} ${!SYSTEMS[k].powered ? 'subsys' : ''}" ${clickable ? `data-act="sys" data-k="${k}"` : ''}
-      data-tip="${SYSTEMS[k].name} (Stufe ${L})\nEnergie ${E}/${L}${D ? ` · ${D} beschädigt` : ''}${I ? ` · ${I} ionisiert` : ''}${clickable ? '\nLinksklick: +Energie · Rechtsklick: −Energie' : ''}\n${SYSTEMS[k].desc}">
+      data-tip="${SYSTEMS[k].name} (Stufe ${L})\nEnergie ${E}/${L}${MB ? ' · besetzt: +1 Stufe' : ''}${D ? ` · ${D} beschädigt` : ''}${I ? ` · ${I} ionisiert` : ''}${clickable ? '\nLinksklick: +Energie · Rechtsklick: −Energie' : ''}\n${SYSTEMS[k].desc}">
       <div class="bars">${bars}</div><div class="sicon st-${st}">${icon(k)}${manned}</div></div>`;
   }
   $('syspanel').innerHTML = sh;
@@ -460,6 +460,9 @@ function openStore(node) {
       ${btn('fuel5', price(14), '+5 Treibstoff')}
       ${btn('missile', price(6), '+1 Rakete')}
       ${btn('missile4', price(22), '+4 Raketen')}
+      <button data-m="sellmis" data-n="1" ${game.missiles < 1 ? 'disabled' : ''} data-tip="Rakete verkaufen\nDer Händler zahlt die Hälfte des Kaufpreises."><span>1 Rakete verkaufen</span><span class="price">+${Math.floor(price(6) / 2)} ${icon('scrap', 'inl')}</span></button>
+      <button data-m="sellmis" data-n="4" ${game.missiles < 4 ? 'disabled' : ''}><span>4 Raketen verkaufen</span><span class="price">+${Math.floor(price(6) / 2) * 4} ${icon('scrap', 'inl')}</span></button>
+      <button data-m="sellfuel" ${game.fuel < 1 ? 'disabled' : ''} data-tip="Treibstoff verkaufen\nDer Händler zahlt die Hälfte des Kaufpreises."><span>1 Treibstoff verkaufen</span><span class="price">+${Math.max(1, Math.floor(price(3) / 2))} ${icon('scrap', 'inl')}</span></button>
       ${btn('hull', price(2), '+1 Rumpf', p.hull >= p.maxHull)}
       ${btn('hull5', price(9), '+5 Rumpf', p.hull >= p.maxHull)}
       <h3>Systeme</h3>`;
@@ -496,6 +499,16 @@ function openStore(node) {
   };
   const onAction = (a, el) => {
     if (a === 'close') { closeModal(); return; }
+    if (a === 'sellmis') {
+      const n = Math.min(+el.dataset.n, game.missiles);
+      game.missiles -= n; game.scrap += Math.floor(price(6) / 2) * n;
+      Sfx.play('buy'); render(); return;
+    }
+    if (a === 'sellfuel') {
+      if (game.fuel < 1) return;
+      game.fuel--; game.scrap += Math.max(1, Math.floor(price(3) / 2));
+      Sfx.play('buy'); render(); return;
+    }
     if (a === 'sell') {
       const i = +el.dataset.i;
       let key;
@@ -685,7 +698,7 @@ function showHangar() {
     }).join('');
     const sysl = Object.keys(s.systems).filter(x => s.systems[x] > 0).map(x => `<span class="chip" data-tip="${SYSTEMS[x].name} Stufe ${s.systems[x]}\n${SYSTEMS[x].desc}">${icon(x, 'inl')}${s.systems[x]}</span>`).join('');
     let foot = '';
-    if (!baseUn) foot = `<button data-s="buyship" data-k="${base}" ${meta.dust < PLAYER_SHIPS[base].cost ? 'disabled' : ''}>Schiff freischalten – ✦ ${PLAYER_SHIPS[base].cost}</button>`;
+    if (!baseUn) foot = `<button data-s="buyship" data-k="${base}" ${meta.dust < PLAYER_SHIPS[base].cost ? 'disabled' : ''} data-tip="Gesperrt\nSchiffe werden mit Sternenstaub freigeschaltet (du hast ✦ ${meta.dust}). Sternenstaub gibt es am Ende jedes Flugs. Zum Ausprobieren: Forschung → Testmodus.">Schiff freischalten – ✦ ${PLAYER_SHIPS[base].cost}</button>`;
     else if (!varUn) {
       const best = meta.best[base] || {};
       const prog = Math.min(s.quest.n, s.quest.type === 'kills' ? best.kills || 0 : s.quest.type === 'captured' ? best.captured || 0 : s.quest.type === 'win' ? best.win || 0 : best.sector || 0);
@@ -704,7 +717,7 @@ function showHangar() {
     </div>`;
   }
   const dbtns = Object.keys(DIFFICULTIES).map(d => `<button class="dbtn ${d === dk ? 'hl' : ''}" data-s="diff" data-k="${d}" data-tip="${DIFFICULTIES[d].name}\n${DIFFICULTIES[d].desc}\nSternenstaub ×${DIFFICULTIES[d].dust}">${DIFFICULTIES[d].name}</button>`).join('');
-  showScreen(`<div class="menu wide"><div class="mhead"><button data-s="back">Zurück</button><div><h1 class="small">Hangar</h1><div class="dust">✦ ${meta.dust} Sternenstaub</div></div>
+  showScreen(`<div class="menu wide"><div class="mhead"><button data-s="back">Zurück</button><div><h1 class="small">Hangar</h1><div class="dust">✦ ${meta.dust} Sternenstaub</div><div class="hnote">Gesperrte Schiffe: mit Sternenstaub freischalten · zum Testen alles freischalten unter <b>Forschung → Testmodus</b></div></div>
     <div class="startcol"><div class="diffrow">${dbtns}</div><button data-s="start" class="hl startbtn">${icon('exit')} Mit ${PLAYER_SHIPS[hangarSel].name} starten</button></div></div>
     <div class="shipgrid">${cards}</div></div>`, (a, el) => {
     if (a === 'back') showMainMenu();
@@ -735,11 +748,18 @@ function showResearch() {
     h += `<div class="ritem"><b><img class="portrait sm" src="${racePortrait(r)}" alt=""> ${RACES[r].name}</b><small>${RACES[r].desc}</small>
       ${meta.races[r] ? '<span class="max">FREIGESCHALTET</span>' : `<button data-s="race" data-k="${r}" ${meta.dust < RACE_UNLOCK_COST[r] ? 'disabled' : ''}>Freischalten – ✦ ${RACE_UNLOCK_COST[r]}</button>`}</div>`;
   }
-  h += `</div><div class="row"><button data-s="back">Zurück</button><button data-s="reset" class="danger">Fortschritt zurücksetzen</button></div></div>`;
+  h += `</div><h3>Testmodus</h3><p class="note">Schaltet sofort alle Schiffe, Varianten und Völker frei – zum Ausprobieren, ohne erst Sternenstaub zu sammeln oder Quests zu erfüllen.</p>
+    <div class="row"><button data-s="back">Zurück</button><button data-s="testall" class="hl2">Alles freischalten (Testmodus)</button><button data-s="reset" class="danger">Fortschritt zurücksetzen</button></div></div>`;
   showScreen(h, (a, el) => {
     if (a === 'back') showMainMenu();
     if (a === 'buy') { if (buyMetaUpgrade(el.dataset.k)) Sfx.play('buy'); showResearch(); }
     if (a === 'race') { if (buyRace(el.dataset.k)) Sfx.play('buy'); showResearch(); }
+    if (a === 'testall') {
+      for (const k of BASE_SHIPS) meta.ships[k] = true;
+      for (const k in SHIP_VARIANTS) meta.variants[k] = true;
+      for (const r in RACES) meta.races[r] = true;
+      saveMeta(); Sfx.play('buy'); showResearch();
+    }
     if (a === 'reset') {
       if (el.dataset.armed) { resetMeta(); showResearch(); }
       else { el.dataset.armed = '1'; el.textContent = 'Wirklich alles löschen? Nochmal klicken'; }

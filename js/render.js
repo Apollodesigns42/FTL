@@ -97,6 +97,7 @@ function render(dt) {
     drawTexts(dt);
     drawTargeting();
     drawSelectionBox();
+    drawIntruderAlert(dt);
   } else {
     drawMenuScene(dt);
     drawParticles(dt);
@@ -114,6 +115,45 @@ function render(dt) {
     ctx.font = '600 15px Rajdhani, sans-serif';
     ctx.fillText('Leertaste zum Fortsetzen – Befehle können auch pausiert gegeben werden', VIEW_W / 2, 154);
   }
+}
+
+// ---------- Enter-Alarm ----------
+function drawIntruderAlert(dt) {
+  const p = game.player;
+  if (!p || game.mode !== 'play') return;
+  const intr = game.crew.filter(c => !c.dead && c.side === 'enemy' && c.ship === p);
+  if (game.boardAlertT > 0) game.boardAlertT -= dt;
+  if (!intr.length) return;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 7);
+  // Räume mit Eindringlingen
+  const rooms = new Set(intr.map(c => c.room));
+  ctx.save();
+  for (const id of rooms) {
+    const r = p.rooms[id];
+    const x = p.ox + r.x * TILE, y = p.oy + r.y * TILE;
+    ctx.strokeStyle = `rgba(255,60,40,${0.5 + 0.5 * pulse})`;
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#ff3020'; ctx.shadowBlur = 14;
+    ctx.strokeRect(x + 1.5, y + 1.5, r.w * TILE - 3, r.h * TILE - 3);
+  }
+  ctx.restore();
+  // Rote Bildschirmränder
+  const a = (game.boardAlertT > 0 ? 0.45 : 0.18) * pulse;
+  const g = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.45, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.72);
+  g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, `rgba(255,30,20,${a})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  // Banner
+  const txt = `EINDRINGLINGE AN BORD (${intr.length})`;
+  ctx.save();
+  ctx.font = '900 20px Orbitron, sans-serif';
+  const w = ctx.measureText(txt).width + 40;
+  const bx = VIEW_W / 2 - w / 2, by = 536;
+  ctx.fillStyle = `rgba(120,10,10,${0.75 + 0.2 * pulse})`;
+  ctx.fillRect(bx, by, w, 34);
+  ctx.strokeStyle = '#ff6a5a'; ctx.lineWidth = 2; ctx.strokeRect(bx, by, w, 34);
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(txt, VIEW_W / 2, by + 18);
+  ctx.restore();
 }
 
 // ---------- Hintergrund ----------

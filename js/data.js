@@ -61,13 +61,13 @@ const SYSTEMS = {
   shields:    { name: 'Schilde',        icon: '🛡️', max: 8, base: 28, mann: true,  powered: true,  desc: 'Je 2 Energie = 1 Schildschicht. Blockt Laser, Splitter und Ionen.' },
   engines:    { name: 'Antrieb',        icon: '🔥', max: 8, base: 18, mann: true,  powered: true,  desc: 'Erhöht Ausweichchance und FTL-Ladegeschwindigkeit.' },
   weapons:    { name: 'Waffen',         icon: '⚔️', max: 8, base: 32, mann: true,  powered: true,  desc: 'Kapazität für Waffen. Besetzt: Waffen laden schneller.' },
-  oxygen:     { name: 'Sauerstoff',     icon: '💨', max: 3, base: 25, mann: false, powered: true,  desc: 'Füllt den Sauerstoff an Bord nach.' },
-  medbay:     { name: 'Krankenstation', icon: '✚',  max: 3, base: 30, mann: false, powered: true,  desc: 'Heilt Crew im Raum. Höhere Stufen heilen schneller.', install: 60 },
-  teleporter: { name: 'Teleporter',     icon: '⇄',  max: 3, base: 40, mann: false, powered: true,  desc: 'Beamt Crew aus dem Teleporterraum auf das Feindschiff. Höhere Stufen: kürzere Abklingzeit.', install: 85 },
-  cloak:      { name: 'Tarnfeld',       icon: '◌',  max: 3, base: 45, mann: false, powered: true,  desc: 'Kurzzeitig getarnt: +60 % Ausweichen, Feindwaffen laden nicht.', install: 95 },
-  doors:      { name: 'Türsystem',      icon: '🚪', max: 4, base: 22, mann: false, powered: false, desc: 'Steuert Türen und Luftschleusen. Jede Stufe macht die Türen stabiler – Eindringlinge brauchen länger, um sie aufzubrechen.' },
+  oxygen:     { name: 'Sauerstoff',     icon: '💨', max: 3, base: 25, mann: true,  powered: true,  desc: 'Füllt den Sauerstoff an Bord nach.' },
+  medbay:     { name: 'Krankenstation', icon: '✚',  max: 3, base: 30, mann: true,  powered: true,  desc: 'Heilt Crew im Raum. Höhere Stufen heilen schneller.', install: 60 },
+  teleporter: { name: 'Teleporter',     icon: '⇄',  max: 3, base: 40, mann: true,  powered: true,  desc: 'Beamt Crew aus dem Teleporterraum auf das Feindschiff. Höhere Stufen: kürzere Abklingzeit.', install: 85 },
+  cloak:      { name: 'Tarnfeld',       icon: '◌',  max: 3, base: 45, mann: true,  powered: true,  desc: 'Kurzzeitig getarnt: +60 % Ausweichen, Feindwaffen laden nicht.', install: 95 },
+  doors:      { name: 'Türsystem',      icon: '🚪', max: 4, base: 22, mann: true,  powered: false, desc: 'Steuert Türen und Luftschleusen. Jede Stufe macht die Türen stabiler – Eindringlinge brauchen länger, um sie aufzubrechen.' },
   pilot:      { name: 'Cockpit',        icon: '🧭', max: 3, base: 25, mann: true,  powered: false, desc: 'Muss besetzt sein, um auszuweichen und zu springen. Ab Stufe 2: Autopilot (halbe Ausweichchance).' },
-  sensors:    { name: 'Sensoren',       icon: '👁️', max: 3, base: 25, mann: false, powered: false, desc: '1: feindliche Crew sichtbar · 2: feindliche Waffenladung · 3: Leuchtfeuer auf der Karte.' },
+  sensors:    { name: 'Sensoren',       icon: '👁️', max: 3, base: 25, mann: true,  powered: false, desc: '1: feindliche Crew sichtbar · 2: feindliche Waffenladung · 3: Leuchtfeuer auf der Karte.' },
 };
 const SYS_ORDER = ['shields', 'engines', 'weapons', 'oxygen', 'medbay', 'teleporter', 'cloak', 'doors', 'pilot', 'sensors'];
 const ENGINE_EVADE = [0, 5, 10, 15, 20, 25, 28, 31, 35];

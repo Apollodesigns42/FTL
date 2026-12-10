@@ -313,6 +313,10 @@ function rollRange(v) { return Array.isArray(v) ? randInt(v[0], v[1]) : v; }
 
 function applyFx(fx) {
   const out = [];
+  if (fx.scrapExact) {
+    game.scrap += fx.scrapExact;
+    out.push(`+${fx.scrapExact} ⚙ Schrott`);
+  }
   if (fx.scrap) {
     let n = rollRange(fx.scrap);
     if (n > 0) n = Math.round(n * scrapMult() * (1 + 0.15 * (game.sector - 1)));

@@ -188,6 +188,16 @@ function enemyWeaponAI(ship, w, target) {
   w.waitT = 0;
 }
 
+// Enter-Alarm: Spiel pausiert, Banner und Sirene
+function boardingAlert() {
+  game.boardAlertT = 5;
+  Sfx.play('alarm');
+  if (game.autoPauseBoard !== false && game.mode === 'play') {
+    game.paused = true;
+    game.toast('Spiel pausiert: Enterer an Bord! Schickt Crew in den markierten Raum.', 'warn');
+  }
+}
+
 // ---------- Feindliche Schiffs-KI (Energie, Tarnung, Entern, Flucht) ----------
 function enemyShipAI(ship, player, dt) {
   if (ship.dead) return;
@@ -218,6 +228,7 @@ function enemyShipAI(ship, player, dt) {
         spawnTeleport(p1.x, p1.y, '#ff7aa8');
       }
       game.toast('Feindliche Enterer an Bord!', 'bad');
+      boardingAlert();
       Sfx.play('teleport');
       ship.teleCd = 45;
     }
@@ -389,14 +400,15 @@ function genBoss(phase) {
 
 // ---------- Kapitulation ----------
 function offerSurrender(ship) {
-  const scrap = Math.round((10 + game.sector * 6) * scrapMult() * diff().scrap);
+  // Exakter Betrag: wird ohne weitere Multiplikatoren gutgeschrieben
+  const scrap = Math.round((10 + game.sector * 6) * scrapMult() * (1 + 0.15 * (game.sector - 1)));
   const fuel = randInt(0, 2), missiles = randInt(0, 2);
   game.paused = true;
   showEvent({
     title: 'Kapitulationsangebot',
     text: `„Halt! Wir ergeben uns! Nehmt unsere Vorräte, aber lasst uns ziehen.“\n\nDie ${esc(ship.name)} bietet ${scrap} Schrott${fuel ? `, ${fuel} Treibstoff` : ''}${missiles ? `, ${missiles} Raketen` : ''}.`,
     choices: [
-      { t: 'Kapitulation annehmen.', fn: () => { game.paused = false; closeModal(); if (game.inCombat) endCombat('surrender', { scrap, fuel, missiles }); } },
+      { t: 'Kapitulation annehmen.', fn: () => { game.paused = false; closeModal(); if (game.inCombat) endCombat('surrender', { scrapExact: scrap, fuel, missiles }); } },
       { t: 'Ablehnen und weiterkämpfen.', fn: () => { game.paused = false; closeModal(); } },
     ],
   });

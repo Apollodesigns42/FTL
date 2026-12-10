@@ -141,8 +141,8 @@ class Ship {
   }
 
   // ---------- Türen ----------
-  doorLevel() { return this.sysCap('doors'); }
-  doorMaxHp() { return [10, 30, 55, 90, 140][Math.min(4, this.doorLevel())]; }
+  doorLevel() { return this.eff('doors'); }
+  doorMaxHp() { return [10, 30, 55, 90, 140, 190][Math.min(5, this.doorLevel())]; }
   doorOpen(d) { return d.open || d.broken > 0 || d.passT > 0; }
   setDoor(d, open) { if (d.broken > 0) return false; d.open = open; return true; }
 
@@ -228,13 +228,20 @@ class Ship {
   }
   used() { let u = 0; for (const k in this.systems) u += this.draw(k); return u; }
   free() { return this.reactor - this.used(); }
-  eff(k) {
+  // Wirksame Stufe ohne Besetzungsbonus
+  effBase(k) {
     const s = this.systems[k];
     if (!s) return 0;
     if (!SYSTEMS[k].powered) return this.sysCap(k);
     if (k === 'weapons') return Math.min(this.sysCap(k), this.weaponDemand());
     return Math.min(this.sysCap(k), s.power + this.bonus(k));
   }
+  // Besetzte Station = +1 Stufe (Waffen: schnelleres Laden statt Stufe)
+  mannBonus(k) {
+    if (k === 'weapons' || !this.manning[k]) return 0;
+    return this.effBase(k) > 0 ? 1 : 0;
+  }
+  eff(k) { return this.effBase(k) + this.mannBonus(k); }
   addPower(k) {
     const s = this.systems[k];
     if (!s || !SYSTEMS[k].powered || k === 'weapons') return false;
@@ -323,7 +330,7 @@ class Ship {
       e = ENGINE_EVADE[Math.min(8, eng)];
       const pm = this.manning.pilot, em = this.manning.engines;
       if (pm) e += 5 + 2.5 * pm.skill('pilot'); else e *= 0.5;
-      if (em) e += 5 + 2.5 * em.skill('engines');
+      if (em) e += 2.5 * em.skill('engines');
       if (this.side === 'player' && game.hasModule('evade')) e += 7;
     }
     if (this.cloakT > 0) e += 60;
@@ -335,7 +342,7 @@ class Ship {
     if (eng <= 0 || !this.pilotOk()) return 0;
     let r = 0.012 + 0.008 * eng;
     const em = this.manning.engines;
-    if (em) r *= 1.1 + 0.05 * em.skill('engines');
+    if (em) r *= 1 + 0.05 * em.skill('engines');
     if (this.side === 'player' && game.hasModule('ftlboost')) r *= 1.3;
     if (this.side === 'enemy') r *= 0.8;
     return r;
@@ -371,7 +378,7 @@ class Ship {
     if (this.shieldLayers < maxL) {
       let rate = 0.5;
       const m = this.manning.shields;
-      if (m) rate *= 1.1 + 0.1 * m.skill('shields');
+      if (m) rate *= 1.15 + 0.1 * m.skill('shields');
       if (this.side === 'player') {
         if (game.hasModule('shieldamp')) rate *= 1.25;
         rate *= 1 + 0.1 * metaLvl('shield');
@@ -578,7 +585,7 @@ function updateCrew(c, dt) {
 
   // Sauerstoff
   const ro2 = ship.rooms[c.room].o2;
-  if (!c.R.noO2 && ro2 < 15) c.hurt((15 - ro2) / 15 * 5 * dt, 'o2');
+  if (!c.R.noO2 && ro2 < 20) c.hurt((20 - ro2) / 20 * 12 * dt, 'o2');
   if (c.dead) return;
   // Regeneration & Heilung
   if (c.R.regen) c.hp = Math.min(c.maxHp, c.hp + c.R.regen * dt);
@@ -603,7 +610,7 @@ function crewAct(c, dt) {
     c.action = 'fight';
     if (!c.target || c.target.dead || !hostiles.includes(c.target)) c.target = pick(hostiles);
     // Heimvorteil: Verteidiger auf dem eigenen Schiff kämpfen 30 % stärker
-    const dps = 7 * c.R.combat * (1 + 0.2 * c.skill('combat')) * (c.side === ship.side ? 1.3 : 1);
+    const dps = 4.5 * c.R.combat * (1 + 0.2 * c.skill('combat')) * (c.side === ship.side ? 1.3 : c.side === 'player' ? 1.25 : 1);
     c.target.hurt(dps * dt, c);
     if (c.target.dead) c.addXp('combat', 2);
     else if (Math.random() < dt * 0.25) c.addXp('combat', 1);
@@ -698,7 +705,7 @@ function crewAI(c, dt) {
     if (!c.moving && (here.fire > 0 || here.breach > 0 || (here.sys && ship.systems[here.sys].damage > 0))) return;
     // Gefahren anderswo
     const hazards = ship.rooms.filter(r => (r.fire > 0 || r.breach > 0 || (r.sys && ship.systems[r.sys].damage > 0)) &&
-      !game.crew.some(o => !o.dead && o.ship === ship && o.side === c.side && o.droom === r.id));
+      !game.crew.some(o => o !== c && !o.dead && o.ship === ship && o.side === c.side && o.droom === r.id));
     if (hazards.length) {
       const isStation = c.station && c.droom === c.station.room;
       const keyStation = isStation && c.station && ['pilot'].includes(ship.rooms[c.station.room].sys);
