@@ -8,6 +8,14 @@ let uiTimer = 0;
 
 function initUi() {
   initTips();
+  // HUD-Paneele nur neu aufbauen, wenn sich ihr Inhalt wirklich geändert hat (spart Leistung, v. a. auf Handys)
+  const ih = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  for (const id of ['topbar', 'crewpanel', 'enemypanel', 'syspanel', 'weaponpanel', 'actionpanel']) {
+    Object.defineProperty($(id), 'innerHTML', {
+      get() { return ih.get.call(this); },
+      set(v) { if (this._last === v) return; this._last = v; ih.set.call(this, v); },
+    });
+  }
   const hud = $('hud');
   hud.addEventListener('contextmenu', e => e.preventDefault());
   // Touch: kurzes Tippen = Linksklick, langes Drücken (≥ 0,45 s) = Rechtsklick
@@ -957,11 +965,11 @@ function updateTip() {
   if (tip._h !== html) { tip.innerHTML = html; tip._h = html; }
   tip.hidden = false;
   const r = $('game').getBoundingClientRect();
-  const sc = r.width / 1280;
+  const sc = r.width / VIEW_W;
   let lx = (tipPt.x - r.left) / sc + 16, ly = (tipPt.y - r.top) / sc + 18;
   const w = tip.offsetWidth, h = tip.offsetHeight;
-  if (lx + w > 1272) lx = (tipPt.x - r.left) / sc - w - 12;
-  if (ly + h > 712) ly = (tipPt.y - r.top) / sc - h - 12;
+  if (lx + w > VIEW_W - 8) lx = (tipPt.x - r.left) / sc - w - 12;
+  if (ly + h > VIEW_H - 8) ly = (tipPt.y - r.top) / sc - h - 12;
   tip.style.left = Math.max(6, lx) + 'px';
   tip.style.top = Math.max(6, ly) + 'px';
 }

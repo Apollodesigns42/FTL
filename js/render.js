@@ -3,7 +3,8 @@
 //  Canvas-Darstellung
 // ======================================================================
 
-const VIEW_W = 1280, VIEW_H = 720;
+let VIEW_W = 1280, VIEW_H = 720;
+let LOWFX = false; // reduzierte Effekte bei schwacher Leistung
 let ctx, time = 0, RES = 1, frameDt = 0;
 let liveStars = [];
 let menuShip = null;
@@ -29,7 +30,7 @@ function approachAngle(a, b, step) {
 }
 
 // ---------- Effekt-Erzeuger ----------
-function addP(o) { if (game.particles.length < 1800) game.particles.push(o); }
+function addP(o) { if (game.particles.length < (LOWFX ? 450 : 1800)) game.particles.push(o); }
 function spawnBurst(x, y, color, n, speed) {
   speed = speed || 120;
   for (let i = 0; i < n; i++) {
@@ -107,13 +108,13 @@ function render(dt) {
     ctx.fillStyle = 'rgba(0,10,25,0.3)';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     ctx.textAlign = 'center';
-    ctx.font = '900 38px Orbitron, sans-serif';
+    ctx.font = '900 26px Orbitron, sans-serif';
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillText('PAUSE', VIEW_W / 2 + 2, 132);
+    ctx.fillText('PAUSE', VIEW_W / 2 + 2, 94);
     ctx.fillStyle = '#cfe8ff';
-    ctx.fillText('PAUSE', VIEW_W / 2, 130);
-    ctx.font = '600 15px Rajdhani, sans-serif';
-    ctx.fillText('Leertaste zum Fortsetzen – Befehle können auch pausiert gegeben werden', VIEW_W / 2, 154);
+    ctx.fillText('PAUSE', VIEW_W / 2, 92);
+    ctx.font = '600 14px Rajdhani, sans-serif';
+    ctx.fillText(IS_TOUCH ? 'Pause-Knopf zum Fortsetzen – Befehle gehen auch pausiert' : 'Leertaste zum Fortsetzen – Befehle können auch pausiert gegeben werden', VIEW_W / 2, VIEW_H - 150);
   }
 }
 
@@ -147,7 +148,7 @@ function drawIntruderAlert(dt) {
   ctx.save();
   ctx.font = '900 20px Orbitron, sans-serif';
   const w = ctx.measureText(txt).width + 40;
-  const bx = VIEW_W / 2 - w / 2, by = 536;
+  const bx = VIEW_W / 2 - w / 2, by = VIEW_H - 184;
   ctx.fillStyle = `rgba(120,10,10,${0.75 + 0.2 * pulse})`;
   ctx.fillRect(bx, by, w, 34);
   ctx.strokeStyle = '#ff6a5a'; ctx.lineWidth = 2; ctx.strokeRect(bx, by, w, 34);
@@ -200,7 +201,7 @@ function drawMenuScene(dt) {
     menuShip.shieldLayers = menuShip.maxShieldLayers();
   }
   menuShip.ox = Math.round(285 - menuShip.W * TILE / 2);
-  menuShip.oy = Math.round(400 - menuShip.H * TILE / 2 + Math.sin(time * 0.8) * 6);
+  menuShip.oy = Math.round(VIEW_H * 0.56 - menuShip.H * TILE / 2 + Math.sin(time * 0.8) * 6);
   drawShip(menuShip);
 }
 
@@ -784,7 +785,7 @@ function drawShield(ship) {
     for (let i = 0; i < L; i++) {
       ctx.strokeStyle = `rgba(140,225,255,${0.45 - i * 0.07 + 0.08 * Math.sin(time * 3 + i)})`;
       ctx.lineWidth = 2;
-      ctx.shadowColor = '#5fd0ff'; ctx.shadowBlur = 12;
+      if (!LOWFX) { ctx.shadowColor = '#5fd0ff'; ctx.shadowBlur = 12; }
       ctx.beginPath(); ctx.ellipse(e.cx, e.cy, e.rx - i * 6, e.ry - i * 5, 0, 0, TAU); ctx.stroke();
     }
     ctx.shadowBlur = 0;

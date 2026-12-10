@@ -3,8 +3,10 @@
 //  Spielzustand, Hauptschleife, Eingabe
 // ======================================================================
 
-const PLAYER_POS = { x: 420, y: 330 };
-const ENEMY_POS = { x: 1010, y: 330 };
+// Schiffspositionen hängen vom (flexiblen) Bildformat ab
+function shipMidY() { return Math.round((66 + VIEW_H - 138) / 2 + 6); }
+function playerPos() { return { x: Math.max(430, Math.round(VIEW_W * 0.33)), y: shipMidY() }; }
+function enemyPos() { return { x: VIEW_W - 270, y: shipMidY() }; }
 
 const game = {
   mode: 'menu', paused: false, speed: 1,
@@ -74,7 +76,7 @@ function startRun(shipKey, diffKey) {
     weapons: def.weapons,
   });
   game.player = p;
-  placeShip(p, PLAYER_POS);
+  placeShip(p, playerPos());
   for (const [race, st] of def.crew) {
     const c = addPlayerCrew(race, st);
     if (!c) continue;
@@ -105,7 +107,7 @@ function startCombat(enemy, opts) {
   opts = opts || {};
   game.enemy = enemy;
   enemy.opts = opts;
-  placeShip(enemy, ENEMY_POS);
+  placeShip(enemy, enemyPos());
   enemy.autoPower();
   enemy.shieldLayers = enemy.maxShieldLayers();
   enemy.initialCrew = game.crew.filter(c => c.side === 'enemy' && c.ship === enemy).length;
@@ -244,8 +246,10 @@ function gameOver(win, reason) {
 // ---------- Hauptschleife ----------
 let lastT = 0;
 function loop(ts) {
-  const dt = Math.min(0.05, (ts - lastT) / 1000 || 0);
+  const raw = (ts - lastT) / 1000 || 0;
+  const dt = Math.min(0.05, raw);
   lastT = ts;
+  perfWatch(raw);
   if (game.mode === 'play' && !game.paused && !game.modal) step(dt * game.speed);
   render(dt);
   uiTick(dt);
@@ -506,10 +510,43 @@ window.androidBack = function () {
 };
 window.androidPause = function () { if (game.mode === 'play') game.paused = true; };
 
+// Flexibles Bildformat: nutzt die ganze Bildschirmbreite; auf Handys größere Darstellung
+const IS_TOUCH = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+let quality = 1;
 function fitToWindow() {
   const el = document.getElementById('game');
-  const s = Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
+  const iw = Math.max(1, window.innerWidth), ih = Math.max(1, window.innerHeight);
+  const compact = Math.min(iw, ih) < 520;
+  const H = compact ? 560 : 720;
+  const W = clamp(Math.round(H * iw / ih), 1280, Math.round(H * 2.4));
+  if (W !== VIEW_W || H !== VIEW_H) {
+    const ox = VIEW_W, oy = VIEW_H;
+    VIEW_W = W; VIEW_H = H;
+    el.style.width = W + 'px'; el.style.height = H + 'px';
+    for (const s of liveStars) { s.x = s.x / ox * W; s.y = s.y / oy * H; }
+    if (game.player) placeShip(game.player, playerPos());
+    if (game.enemy) placeShip(game.enemy, enemyPos());
+    game.projectiles = []; game.beams = [];
+  }
+  el.classList.toggle('compact', compact);
+  const s = Math.min(iw / W, ih / H);
   el.style.transform = `translate(-50%,-50%) scale(${s})`;
-  const res = clamp(Math.round(s * (window.devicePixelRatio || 1) * 4) / 4, 1, 2.5);
-  if (res !== RES || ctx.canvas.width !== Math.round(VIEW_W * res)) setRenderRes(res);
+  const maxRes = IS_TOUCH ? 1.5 : 2.5;
+  const res = clamp(Math.round(s * (window.devicePixelRatio || 1) * quality * 4) / 4, 0.75, maxRes);
+  if (res !== RES || ctx.canvas.width !== Math.round(VIEW_W * res) || ctx.canvas.height !== Math.round(VIEW_H * res)) setRenderRes(res);
+}
+
+// Automatische Qualitätsanpassung: bei niedriger Bildrate Auflösung und Effekte reduzieren
+let perfT = 0, perfN = 0;
+function perfWatch(rawDt) {
+  if (rawDt <= 0 || rawDt > 0.25 || document.hidden) return;
+  perfT += rawDt; perfN++;
+  if (perfT < 2.5) return;
+  const fps = perfN / perfT;
+  perfT = 0; perfN = 0;
+  if (fps < 40 && quality > 0.5) {
+    quality = Math.max(0.5, quality - 0.25);
+    LOWFX = true;
+    fitToWindow();
+  }
 }
