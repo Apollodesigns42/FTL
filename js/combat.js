@@ -30,13 +30,14 @@ function fireWeapon(ship, w, target) {
     }
   }
   w.noAmmo = false;
+  if (ship.cloakT > 0) { ship.cloakT = 0; ship.cloakCd = 18; } // Feuern hebt die Tarnung auf
   w.charge = 0;
   const m = ship.manning.weapons;
   if (m) m.addXp('weapons', 1);
   const src = weaponMuzzle(ship, w);
   w.recoil = 1;
   spawnMuzzle(src.x, src.y, src.a, def.type === 'ion' ? '#8fdcff' : def.type === 'missile' ? '#ffb060' : '#ff8a6a');
-  Sfx.play(def.type);
+  Sfx.play(def.type === 'laser' && def.dmg >= 2 ? 'heavy' : def.type, { pan: ship.side === 'player' ? -0.35 : 0.35 });
   if (def.type === 'beam') {
     game.beams.push({ from: ship, to: target, room: w.target, def, t: 0, dur: 0.7, applied: false, src });
     return;
@@ -88,7 +89,7 @@ function updateProjectiles(dt) {
         const se = shieldEllipse(tgt);
         game.shieldHits.push({ ship: tgt, a: Math.atan2(y - se.cy, x - se.cx), t: 0 });
         spawnBurst(x, y, p.type === 'ion' ? '#8fdcff' : '#bff4ff', 14, 140);
-        Sfx.play('shield');
+        Sfx.play('shield', { pan: tgt.side === 'player' ? -0.4 : 0.4 });
         if (p.type === 'ion' && tgt.systems.shields) {
           tgt.systems.shields.ion++;
           tgt.systems.shields.ionT = 5;
@@ -163,7 +164,7 @@ function damageRoom(ship, roomId, dmg, def) {
   if (def && def.breach && chance(def.breach)) r.breach = 100;
   spawnExplosion(c.x, c.y, false);
   floatText(c.x, c.y - 14, `-${dmg}`, '#ff7060');
-  Sfx.play('hit');
+  Sfx.play('hit', { pan: ship.side === 'player' ? -0.4 : 0.4 });
   if (ship.side === 'player') shake(6 + dmg * 2);
 }
 
@@ -342,7 +343,9 @@ function genEnemy(sector, opts) {
   }
   if (!weapons.length) weapons.push('pulse1');
   const systems = { shields, engines, weapons: Math.max(used, 1), oxygen: 1, pilot: s >= 4 ? 2 : 1, sensors: 1, doors: clamp(1 + Math.floor(s / 2.5), 1, 3) };
-  if (s >= 2 || chance(0.5)) systems.medbay = 1;
+  const automated = faction === 'Automaten' && chance(0.6) && !opts.crewed;
+  if (automated) { delete systems.oxygen; systems.pilot = 2; } // Drohnen brauchen keine Luft
+  else if (s >= 2 || chance(0.5)) systems.medbay = 1;
   if (s >= 3 && chance(0.2)) systems.teleporter = 1;
   if (s >= 4 && chance(0.25)) systems.cloak = 1;
   if (opts.teleporter) systems.teleporter = 1;
@@ -357,10 +360,9 @@ function genEnemy(sector, opts) {
   ship.salvo = s >= 3 && chance(0.6);
   ship.canFlee = !opts.noFlee && chance(0.4);
   ship.faction = faction;
-  const automated = faction === 'Automaten' && chance(0.6) && !opts.crewed;
   const nCrew = automated ? 0 : clamp(2 + Math.floor(s / 2) + randInt(0, 1), 1, 7);
   spawnEnemyCrew(ship, nCrew, race === 'mechanoid' ? ['mechanoid'] : sec.races, Math.floor((s - 1) / 2));
-  if (automated) { ship.automated = true; systems.pilot && (ship.systems.pilot.level = 2); }
+  if (automated) { ship.automated = true; ship.name = ship.name.includes('Drohne') ? ship.name : 'Automatische Drohne'; }
   return ship;
 }
 
@@ -401,7 +403,7 @@ function genBoss(phase) {
 // ---------- Kapitulation ----------
 function offerSurrender(ship) {
   // Exakter Betrag: wird ohne weitere Multiplikatoren gutgeschrieben
-  const scrap = Math.round((10 + game.sector * 6) * scrapMult() * (1 + 0.15 * (game.sector - 1)));
+  const scrap = Math.round((8 + game.sector * 4) * scrapMult() * (1 + 0.1 * (game.sector - 1)));
   const fuel = randInt(0, 2), missiles = randInt(0, 2);
   game.paused = true;
   showEvent({

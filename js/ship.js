@@ -140,6 +140,9 @@ class Ship {
     }
   }
 
+  // Breschen senken die maximalen Rumpfpunkte, bis sie geflickt sind
+  hullCap() { return Math.max(1, this.maxHull - 2 * this.rooms.filter(r => r.breach > 0).length); }
+
   // ---------- Türen ----------
   doorLevel() { return this.eff('doors'); }
   doorMaxHp() { return [10, 30, 55, 90, 140, 190][Math.min(5, this.doorLevel())]; }
@@ -401,6 +404,8 @@ class Ship {
       if (c.dead || c.ship !== this || c.side !== this.side || !c.path.length) continue;
       for (const d of this.doors) if (!d.ext && Math.abs(c.x - d.x) < 0.7 && Math.abs(c.y - d.y) < 0.7) d.passT = 0.35;
     }
+
+    if (this.hull > this.hullCap()) this.hull = this.hullCap();
 
     // Sauerstoff pro Raum
     const o2 = this.eff('oxygen');

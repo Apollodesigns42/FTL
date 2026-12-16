@@ -52,13 +52,16 @@ function genSector(idx) {
   }
   for (const n of nodes) n.planet = chance(0.4) ? { hue: randInt(0, 360), r: randInt(40, 110), x: rand(0.6, 0.95), y: rand(0.2, 0.8) } : null;
   start.visited = true;
-  return { nodes, current: start.id, frontX: -90, idx, exit: exit.id };
+  const final = idx >= NUM_SECTORS;
+  if (final) { game.bossNode = exit.id; }
+  return { nodes, current: start.id, frontX: final ? -1e9 : -90, idx, exit: exit.id, final };
 }
 
 function currentNode() { return game.map.nodes[game.map.current]; }
 
 function canSeeNode(n) {
-  if (n.visited || n.type === 'store' || n.type === 'exit' || n.type === 'boss') return true;
+  // Läden erst mit vollen Sensoren (Stufe 3) oder Fernscanner sichtbar
+  if (n.visited || n.type === 'exit' || n.type === 'boss' || n.type === 'conquered') return true;
   if (game.hasModule('scanner') || game.player.eff('sensors') >= 3) return true;
   return false;
 }
@@ -73,10 +76,11 @@ function jumpTo(id) {
   if (game.inCombat) leaveCombat();
   if (!(game.hasModule('fuelrec') && chance(0.3))) game.fuel--;
   else game.toast('Treibstoffrecycler: kein Verbrauch!', 'good');
-  game.map.frontX += FRONT_STEP * diff().front;
+  if (!game.map.final) game.map.frontX += FRONT_STEP * diff().front;
   game.map.current = id;
   game.stats.jumps++;
-  if (game.hasModule('nano') && game.player.hull < game.player.maxHull) game.player.hull++;
+  if (game.map.final) bossMove(id);
+  if (game.hasModule('nano') && game.player.hull < game.player.hullCap()) game.player.hull++;
   game.player.ftl = 0;
   game.warpT = 1.0;
   Sfx.play('jump');
@@ -100,6 +104,16 @@ function arriveAt(n) {
     });
     return;
   }
+  if (n.type === 'conquered' && n.garrison) {
+    n.garrison = false;
+    showEvent({
+      title: 'Hegemonie-Garnison',
+      text: 'Dieses Leuchtfeuer wurde vom Flaggschiff übernommen. Eine schwer bewaffnete Garnison hält hier Wache.',
+      choices: [{ t: 'Kampf!', fn: () => { closeModal(); startCombat(genEnemy(game.sector, { elite: true, faction: 'Hegemonie', race: 'mensch', noFlee: true, name: 'Hegemonie-Garnison' }), { elite: true }); } }],
+    });
+    return;
+  }
+  if (n.type === 'conquered') { showEvent({ title: 'Übernommenes Leuchtfeuer', text: 'Hier weht die Flagge der Hegemonie. Die Garnison ist zerstört – sonst ist nichts mehr zu holen.', choices: [{ t: 'Weiter', fn: closeModal }] }); return; }
   if (wasVisited) {
     if (n.type === 'store') openStore(n);
     else if (n.type === 'exit') offerExit();
@@ -187,11 +201,29 @@ function nextSector(key) {
     showEvent({
       title: curSec().name,
       text: curSec().final
-        ? 'Der Kernraum der Hegemonie. Irgendwo hier wartet das Flaggschiff. Bereitet euch gut vor.'
+        ? 'Der Kernraum der Hegemonie. Hier gibt es keine Verfolgerflotte mehr – stattdessen zieht das Flaggschiff „Unerbittlich“ von Leuchtfeuer zu Leuchtfeuer und übernimmt eines nach dem anderen: Läden verschwinden, Garnisonen bleiben zurück. Seine Position ist auf der Sternenkarte markiert. Stellt es, bevor es den ganzen Sektor kontrolliert!'
         : `Ihr erreicht Sektor ${game.sector}: ${curSec().name}. ${curSec().desc} Die Hegemonie-Flotte ist euch dicht auf den Fersen.`,
       choices: [{ t: 'Weiter', fn: closeModal }],
     });
   }, 700);
+}
+
+// Letzter Sektor: Das Flaggschiff zieht umher und übernimmt Leuchtfeuer
+function bossMove(playerDest) {
+  const m = game.map;
+  if (game.bossNode == null) return;
+  const cur = m.nodes[game.bossNode];
+  if (game.map.current === game.bossNode) return;
+  if (!chance(0.75)) return;
+  const opts = cur.links.map(id => m.nodes[id]).filter(n => n.id !== m.current || n.id === playerDest);
+  if (!opts.length) return;
+  const next = weightedPick(opts, n => (n.conquered ? 1 : 4) + (n.id === playerDest ? 2 : 0));
+  cur.type = 'conquered'; cur.conquered = true; cur.garrison = true; cur.store = null;
+  if (cur.id === m.current) cur.visited = true;
+  next.orig = next.type; next.type = 'boss'; next.visited = false;
+  game.bossNode = next.id;
+  const conquered = m.nodes.filter(n => n.conquered).length;
+  game.toast(`Das Flaggschiff hat ein weiteres Leuchtfeuer übernommen (${conquered} von ${m.nodes.length}).`, 'warn');
 }
 
 // Flaggschiff flieht nach Phase 1 zu einem anderen Leuchtfeuer
@@ -232,7 +264,8 @@ function bossRetreat(e) {
 // Treiben ohne Treibstoff
 function driftForHelp() {
   closeModal();
-  game.map.frontX += FRONT_STEP * 1.5 * diff().front;
+  if (!game.map.final) game.map.frontX += FRONT_STEP * 1.5 * diff().front;
+  else bossMove(game.map.current);
   if (chance(0.55)) {
     const f = randInt(2, 4);
     game.fuel += f;

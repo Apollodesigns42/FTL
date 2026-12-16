@@ -319,7 +319,7 @@ function applyFx(fx) {
   }
   if (fx.scrap) {
     let n = rollRange(fx.scrap);
-    if (n > 0) n = Math.round(n * scrapMult() * (1 + 0.15 * (game.sector - 1)));
+    if (n > 0) n = Math.round(n * scrapMult() * (1 + 0.1 * (game.sector - 1)));
     n = Math.max(n, -game.scrap);
     game.scrap += n;
     out.push(n >= 0 ? `+${n} ⚙ Schrott` : `${n} ⚙ Schrott`);
@@ -338,7 +338,7 @@ function applyFx(fx) {
   if (fx.hull) {
     const p = game.player;
     const before = p.hull;
-    p.hull = clamp(p.hull + fx.hull, 1, p.maxHull);
+    p.hull = clamp(p.hull + fx.hull, 1, p.hullCap());
     const d = p.hull - before;
     if (d) out.push(`${d > 0 ? '+' : ''}${d} Rumpf`);
     if (d < 0) shake(8);

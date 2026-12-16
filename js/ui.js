@@ -35,6 +35,10 @@ function initUi() {
     hudAction(p.data, performance.now() - p.t >= 450 ? 2 : 0, false);
   });
   window.addEventListener('pointercancel', () => { pendingTouch = null; });
+  $('modal').addEventListener('change', ev => {
+    const sel = ev.target.closest('select[data-m="deft"]');
+    if (sel && game.player) { const w = game.player.weapons[+sel.dataset.i]; if (w) w.defTarget = sel.value || null; }
+  });
   $('modal').addEventListener('click', ev => {
     const el = ev.target.closest('[data-choice]');
     if (el && game.modal && game.modal.choices) {
@@ -67,6 +71,7 @@ function hudAction(data, button, shift) {
     const ok = button === 2 || shift ? game.player.removePower(k) : game.player.addPower(k);
     if (ok) Sfx.play('click');
   } else if (act === 'wpn') uiWeaponClick(+data.i, button);
+  else if (act === 'wpnpin') uiWeaponClick(+data.i, 0, true);
   else if (act === 'crew') {
     const c = game.crew.find(x => x.id === +data.id);
     if (!c) return;
@@ -84,7 +89,8 @@ function uiCommand(cmd) {
     case 'store': if (game.atStore && !game.inCombat) openStore(game.atStore); break;
     case 'pause': if (!game.modal) game.paused = !game.paused; break;
     case 'speed': game.speed = game.speed === 1 ? 2 : 1; break;
-    case 'mute': Sfx.muted = !Sfx.muted; break;
+    case 'mute': Sfx.unlock(); Sfx.setMuted(!Sfx.muted); break;
+    case 'music': Sfx.unlock(); Sfx.setMusic(!Sfx.musicOn); break;
     case 'menu': confirmAbandon(); break;
     case 'cloak': toggleCloak(); break;
     case 'tele': uiTeleport(); break;
@@ -96,15 +102,23 @@ function uiCommand(cmd) {
       for (const c of playerCrew()) if (c.ship === p && c.station) moveCrew(c, c.station.room, true);
       break;
     case 'help': showHelp(true); break;
+    case 'deftargets': applyDefaultTargets(); break;
     case 'doorsin': setAllDoors(false, !p.doors.some(d => !d.ext && d.open)); break;
     case 'doorsout': setAllDoors(true, !p.airlocks.some(d => d.open)); break;
   }
 }
 
-function uiWeaponClick(i, button) {
+function uiWeaponClick(i, button, pin) {
   const p = game.player;
   const w = p.weapons[i];
   if (!w) return;
+  if (pin) {
+    const e = game.enemy;
+    if (w.target != null && e) { w.defTarget = e.rooms[w.target].sys || null; game.toast(w.defTarget ? `${WEAPONS[w.key].name}: Standardziel ${SYSTEMS[w.defTarget].name}` : 'Dieser Raum hat kein System – kein Standardziel gespeichert.', w.defTarget ? 'good' : ''); }
+    else if (w.defTarget) { game.toast(`${WEAPONS[w.key].name}: Standardziel ${SYSTEMS[w.defTarget].name} entfernt.`, ''); w.defTarget = null; }
+    else game.toast('Erst ein Ziel wählen, dann 📌 antippen, um es als Standard zu speichern.', '');
+    return;
+  }
   if (button === 2) { if (w.powered) p.toggleWeapon(i); if (game.targeting === i) game.targeting = null; return; }
   if (!w.powered) { if (p.toggleWeapon(i)) Sfx.play('click'); return; }
   if (game.targeting === i) { w.target = null; game.targeting = null; return; }
@@ -174,11 +188,12 @@ function uiRefresh() {
   const hullPct = p.hull / p.maxHull;
   const hcls = hullPct > 0.5 ? 'g' : hullPct > 0.25 ? 'y' : 'r';
   let hullSeg = '';
-  for (let i = 0; i < p.maxHull; i++) hullSeg += `<span class="hseg ${i < p.hull ? hcls : ''}"></span>`;
+  const cap = p.hullCap();
+  for (let i = 0; i < p.maxHull; i++) hullSeg += `<span class="hseg ${i < p.hull ? hcls : i >= cap ? 'lock' : ''}"></span>`;
   const free = p.free();
   $('topbar').innerHTML = `
-    <div class="tb-block panel" data-tip="Rumpf\nDie Lebensenergie eures Schiffs. Fällt sie auf 0, ist der Flug vorbei. Reparatur im Laden oder durch Ereignisse.">
-      <div class="lbl">${icon('hull')} RUMPF <b>${p.hull}</b><small>/${p.maxHull}</small></div>
+    <div class="tb-block panel" data-tip="Rumpf\nDie Lebensenergie eures Schiffs. Fällt sie auf 0, ist der Flug vorbei. Reparatur im Laden oder durch Ereignisse.\nJede Hüllenbresche senkt das Maximum um 2, bis sie geflickt ist.">
+      <div class="lbl">${icon('hull')} RUMPF <b>${p.hull}</b><small>/${cap < p.maxHull ? `<span class="bad">${cap}</span> (${p.maxHull})` : p.maxHull}</small></div>
       <div class="hull">${hullSeg}</div>
       <div class="sub">
         <span class="stat sh" data-tip="Schildschichten\nJede Schicht blockt einen Laser-, Splitter- oder Ionentreffer und lädt sich nach. Raketen ignorieren Schilde. 2 Energie im Schildsystem = 1 Schicht.">${icon('shields')} ${pips(p.shieldLayers, p.maxShieldLayers(), 'sh')}</span>
@@ -200,6 +215,7 @@ function uiRefresh() {
       <button data-act="cmd" data-cmd="pause" class="sq ${game.paused ? 'hl' : ''}" data-tip="Pause (Leertaste)\nBefehle können auch pausiert gegeben werden.">${game.paused ? '▶' : '❚❚'}</button>
       <button data-act="cmd" data-cmd="speed" class="sq" data-tip="Spielgeschwindigkeit (F)\nWechselt zwischen normal und doppelt.">${game.speed}×</button>
       <button data-act="cmd" data-cmd="mute" class="sq" data-tip="Ton an/aus">${Sfx.muted ? '🔇' : '🔊'}</button>
+      <button data-act="cmd" data-cmd="music" class="sq ${Sfx.musicOn ? '' : 'off'}" data-tip="Musik an/aus">♪</button>
       <button data-act="cmd" data-cmd="help" class="sq" data-tip="Anleitung">?</button>
       <button data-act="cmd" data-cmd="menu" class="sq" data-tip="Menü\nFlug abbrechen und zum Hauptmenü.">☰</button>
     </div>`;
@@ -292,6 +308,7 @@ function uiRefresh() {
     const status = !w.powered ? 'AUS' : game.targeting === i ? 'Ziel wählen…' : tname ? tname : (game.inCombat ? 'kein Ziel' : 'bereit');
     wh += `<div class="wpn t-${def.type} ${w.powered ? 'on' : ''} ${f >= 1 && w.powered ? 'ready' : ''} ${game.targeting === i ? 'tgt' : ''}" data-act="wpn" data-i="${i}"
       data-tip="${esc(def.name)}\n${esc(weaponInfo(w.key))}\nLadung ${Math.floor(f * 100)}%\nLinksklick: Energie an / Ziel wählen · Rechtsklick: Energie aus">
+      <span class="wpin ${w.defTarget ? 'on' : ''}" data-act="wpnpin" data-i="${i}" data-tip="Standardziel${w.defTarget ? ': ' + SYSTEMS[w.defTarget].name : ''}\nAntippen: aktuelles Ziel als Standard speichern (oder entfernen). Taste Z: alle Waffen auf Standardziele.">📌</span>
       <div class="wtop"><span class="wkey">${i + 1}</span><span class="wico">${icon(WTYPE_ICON[def.type])}</span><span class="wname">${esc(def.name)}</span></div>
       <div class="wpow">${pips(w.powered ? def.power : 0, def.power, 'pw')}</div>
       <div class="chg"><i style="width:${f * 100}%"></i></div>
@@ -311,6 +328,7 @@ function uiRefresh() {
     ah += `<button data-act="cmd" data-cmd="tele" data-tip="Entern (T)\nBeamt alle Crewmitglieder im Teleporterraum auf das Feindschiff. Danach einen Feindraum anklicken." class="act ${game.teleMode ? 'hl' : ''}" ${!game.inCombat || p.teleCd > 0 ? 'disabled' : ''}>${icon('teleporter')} Entern${cd} <kbd>T</kbd></button>`;
     if (away) ah += `<button data-act="cmd" data-cmd="recall" data-tip="Zurückholen\nHolt eure Enterer zurück an Bord." class="act" ${p.teleCd > 0 ? 'disabled' : ''}>${icon('teleporter')} Zurückholen${cd}</button>`;
   }
+  if (game.inCombat && p.weapons.some(w => w.defTarget)) ah += `<button data-act="cmd" data-cmd="deftargets" class="act hl" data-tip="Standardziele (Z)\nAlle Waffen mit gespeichertem Standardziel schalten sich ein und zielen darauf.">${icon('weapons')} Standardziele <kbd>Z</kbd></button>`;
   if (p.has('doors')) {
     const inOpen = p.doors.some(d => !d.ext && d.open), outOpen = p.airlocks.some(d => d.open);
     ah += `<div class="doorbtns">
@@ -371,7 +389,7 @@ function mapBackground(sector) {
   }
   return _mapBg[sector];
 }
-const NODE_ICON = { store: 'store', exit: 'exit', boss: 'skull', combat: 'weapons', event: 'event' };
+const NODE_ICON = { store: 'store', exit: 'exit', boss: 'skull', combat: 'weapons', event: 'event', conquered: 'flag' };
 function renderMap() {
   const m = game.map;
   const cur = currentNode();
@@ -402,8 +420,9 @@ function renderMap() {
     const seen = canSeeNode(n);
     const behind = n.x < m.frontX;
     let ic = null;
-    if (n.type === 'store' || n.type === 'exit' || n.type === 'boss') ic = NODE_ICON[n.type];
+    if (n.type === 'exit' || n.type === 'boss' || n.type === 'conquered') ic = NODE_ICON[n.type];
     else if (seen && !n.visited) ic = NODE_ICON[n.type] || null;
+    else if (n.visited && n.type === 'store') ic = 'store';
     const big = n.type === 'exit' || n.type === 'boss';
     const r = big ? 16 : 12;
     const cls = ['node', n.visited ? 'vis' : '', reach ? 'reach' : '', n.id === cur.id ? 'cur' : '', behind ? 'behind' : '', n.type].join(' ');
@@ -425,9 +444,9 @@ function renderMap() {
   if (game.fuel <= 0) warn += '<div class="warn">Kein Treibstoff! Ihr könnt ein Notsignal senden und auf Hilfe hoffen.</div>';
   const atExit = cur.type === 'exit' && !inCombat;
   const html = `<h2>${icon('exit')} Sternenkarte – ${esc(curSec().name)}</h2>
-    <div class="maphead">${icon('fuel', 'inl')} Treibstoff: <b>${game.fuel}</b> · Jeder Sprung kostet 1 Treibstoff. Die rote Zone ist die heranrückende Hegemonie-Flotte (gestrichelt: nach dem nächsten Sprung).</div>
+    <div class="maphead">${icon('fuel', 'inl')} Treibstoff: <b>${game.fuel}</b> · Jeder Sprung kostet 1 Treibstoff. ${m.final ? 'Das Flaggschiff (Totenkopf) zieht bei euren Sprüngen weiter und übernimmt Leuchtfeuer (Flaggen).' : 'Die rote Zone ist die heranrückende Hegemonie-Flotte (gestrichelt: nach dem nächsten Sprung).'} Läden sind erst mit Sensoren Stufe 3 sichtbar.</div>
     ${warn}${svg}
-    <div class="legend"><span>${icon('weapons')} Gegner</span><span>${icon('event')} Ereignis</span><span>${icon('store')} Laden</span><span>${icon('exit')} Sektorausgang</span><span>${icon('skull')} Flaggschiff</span><span class="dim">Unbekannte Leuchtfeuer: Sensoren 3 oder Fernscanner zeigen ihren Inhalt.</span></div>
+    <div class="legend"><span>${icon('weapons')} Gegner</span><span>${icon('event')} Ereignis</span><span>${icon('store')} Laden</span><span>${icon('flag')} Übernommen</span><span>${icon('exit')} Sektorausgang</span><span>${icon('skull')} Flaggschiff</span><span class="dim">Unbekannte Leuchtfeuer: Sensoren 3 oder Fernscanner zeigen ihren Inhalt.</span></div>
     <div class="mapbtns">${atExit ? `<button data-m="next" class="hl">Nächster Sektor (1 ${icon('fuel', 'inl')})</button>` : ''}
     ${game.fuel <= 0 && !inCombat ? '<button data-m="drift">Notsignal senden</button>' : ''}</div>`;
   showPanel(html, {
@@ -471,8 +490,9 @@ function openStore(node) {
       <button data-m="sellmis" data-n="1" ${game.missiles < 1 ? 'disabled' : ''} data-tip="Rakete verkaufen\nDer Händler zahlt die Hälfte des Kaufpreises."><span>1 Rakete verkaufen</span><span class="price">+${Math.floor(price(6) / 2)} ${icon('scrap', 'inl')}</span></button>
       <button data-m="sellmis" data-n="4" ${game.missiles < 4 ? 'disabled' : ''}><span>4 Raketen verkaufen</span><span class="price">+${Math.floor(price(6) / 2) * 4} ${icon('scrap', 'inl')}</span></button>
       <button data-m="sellfuel" ${game.fuel < 1 ? 'disabled' : ''} data-tip="Treibstoff verkaufen\nDer Händler zahlt die Hälfte des Kaufpreises."><span>1 Treibstoff verkaufen</span><span class="price">+${Math.max(1, Math.floor(price(3) / 2))} ${icon('scrap', 'inl')}</span></button>
-      ${btn('hull', price(2), '+1 Rumpf', p.hull >= p.maxHull)}
-      ${btn('hull5', price(9), '+5 Rumpf', p.hull >= p.maxHull)}
+      ${btn('hull', price(2), '+1 Rumpf', p.hull >= p.hullCap())}
+      ${btn('hull5', price(9), '+5 Rumpf', p.hullCap() - p.hull < 5)}
+      ${p.hullCap() - p.hull > 0 ? btn('hullfull', price(2) * (p.hullCap() - p.hull), `Voll reparieren (+${p.hullCap() - p.hull})`) : ''}
       <h3>Systeme</h3>`;
     for (const k of st.systems) {
       const id = 'sys:' + k;
@@ -488,7 +508,8 @@ function openStore(node) {
     }
     h += '<h3>Verkaufen</h3>';
     const sellable = [...p.weapons.map((w, i) => ({ k: w.key, src: 'eq', i })), ...game.cargo.map((k, i) => ({ k, src: 'cargo', i }))];
-    if (!sellable.length) h += '<small>Nichts zu verkaufen.</small>';
+    if (!sellable.length && !game.modules.length) h += '<small>Nichts zu verkaufen.</small>';
+    for (const k of game.modules) h += `<button data-m="sellmod" data-k="${k}" data-tip="${esc(MODULES[k].name)}\n${esc(MODULES[k].desc)}">${esc(MODULES[k].name)} (Modul) verkaufen <span class="price">+${Math.round(MODULES[k].price / 2)} ${icon('scrap', 'inl')}</span></button>`;
     for (const s of sellable) h += `<button data-m="sell" data-src="${s.src}" data-i="${s.i}">${WEAPONS[s.k].name}${s.src === 'cargo' ? ' (Fracht)' : ''} verkaufen <span class="price">+${Math.round(WEAPONS[s.k].price / 2)} ${icon('scrap', 'inl')}</span></button>`;
     h += '</div><div class="scol"><h3>Crew</h3>';
     st.crew.forEach((r, i) => {
@@ -507,6 +528,12 @@ function openStore(node) {
   };
   const onAction = (a, el) => {
     if (a === 'close') { closeModal(); return; }
+    if (a === 'sellmod') {
+      const k = el.dataset.k, i = game.modules.indexOf(k);
+      if (i < 0) return;
+      game.modules.splice(i, 1); game.scrap += Math.round(MODULES[k].price / 2);
+      Sfx.play('buy'); render(); return;
+    }
     if (a === 'sellmis') {
       const n = Math.min(+el.dataset.n, game.missiles);
       game.missiles -= n; game.scrap += Math.floor(price(6) / 2) * n;
@@ -531,11 +558,12 @@ function openStore(node) {
     const id = el.dataset.id;
     const [type, key] = id.split(':');
     let cost = 0;
-    const simple = { fuel: 3, fuel5: 14, missile: 6, missile4: 22, hull: 2, hull5: 9 };
+    const simple = { fuel: 3, fuel5: 14, missile: 6, missile4: 22, hull: 2, hull5: 9, hullfull: 1 };
     if (simple[type]) cost = price(simple[type]);
     else if (type === 'sys') cost = price(SYSTEMS[key].install || 50);
     else if (type === 'wpn') cost = price(WEAPONS[key].price);
     else if (type === 'crew') cost = price(RACES[st.crew[+key]].price);
+    else if (type === 'hullfull') cost = price(2) * Math.max(0, p.hullCap() - p.hull);
     else if (type === 'mod') cost = price(MODULES[key].price);
     if (game.scrap < cost) return;
     let ok = true;
@@ -544,8 +572,9 @@ function openStore(node) {
       case 'fuel5': game.fuel += 5; break;
       case 'missile': game.missiles++; break;
       case 'missile4': game.missiles += 4; break;
-      case 'hull': p.hull = Math.min(p.maxHull, p.hull + 1); break;
-      case 'hull5': p.hull = Math.min(p.maxHull, p.hull + 5); break;
+      case 'hull': p.hull = Math.min(p.hullCap(), p.hull + 1); break;
+      case 'hull5': if (p.hullCap() - p.hull < 5) return; p.hull += 5; break;
+      case 'hullfull': p.hull = p.hullCap(); break;
       case 'sys': ok = p.installSystem(key, 1); break;
       case 'wpn': giveWeapon(key); break;
       case 'crew': ok = !!addPlayerCrew(st.crew[+key]); break;
@@ -574,10 +603,12 @@ function openUpgrade() {
         <button data-m="tab" data-t="crew" class="${upgradeTab === 'crew' ? 'hl' : ''}">Crew</button>
         <button data-m="tab" data-t="wpn" class="${upgradeTab === 'wpn' ? 'hl' : ''}">Waffen & Module</button>
       </div>`;
+    const shopHere = !!game.atStore && !game.inCombat;
+    if (upgradeTab === 'sys' && !shopHere) h += `<div class="warn">${icon('store')} Systeme und Reaktor können nur an einem Handelsposten aufgerüstet werden.</div>`;
     if (upgradeTab === 'sys') {
       const rc = reactorCost(p.reactor);
       h += `<div class="uprow"><div class="uname">${icon('reactor', 'inl')} Reaktor<small>Gesamtenergie für alle Systeme und Waffen.</small></div><div class="ubars">${pips(p.reactor, Math.max(p.reactor, 10), 'on')}</div>
-        <button data-m="reactor" ${game.scrap < rc || p.reactor >= 25 ? 'disabled' : ''}>+1 – ${rc} ${icon('scrap', 'inl')}</button></div>`;
+        ${p.reactor >= 25 ? '<span class="max">MAX</span>' : `<button data-m="reactor" ${game.scrap < rc || !shopHere ? 'disabled' : ''}>+1 – ${rc} ${icon('scrap', 'inl')}</button>`}</div>`;
       for (const k of SYS_ORDER) {
         const s = p.systems[k];
         if (!s) continue;
@@ -585,7 +616,7 @@ function openUpgrade() {
         const c = upgradeCost(k, s.level);
         h += `<div class="uprow"><div class="uname">${icon(k, 'inl')} ${SYSTEMS[k].name}<small>${SYSTEMS[k].desc}</small></div>
           <div class="ubars">${pips(s.level, max, 'on')}</div>
-          ${s.level >= max ? '<span class="max">MAX</span>' : `<button data-m="up" data-k="${k}" ${game.scrap < c ? 'disabled' : ''}>Stufe ${s.level + 1} – ${c} ${icon('scrap', 'inl')}</button>`}</div>`;
+          ${s.level >= max ? '<span class="max">MAX</span>' : `<button data-m="up" data-k="${k}" ${game.scrap < c || !shopHere ? 'disabled' : ''}>Stufe ${s.level + 1} – ${c} ${icon('scrap', 'inl')}</button>`}</div>`;
       }
       const missing = SYS_ORDER.filter(k => !p.has(k));
       if (missing.length) h += `<small class="note">Nicht installiert: ${missing.map(k => SYSTEMS[k].name).join(', ')} – erhältlich in Läden.</small>`;
@@ -606,7 +637,8 @@ function openUpgrade() {
       p.weapons.forEach((w, i) => {
         h += `<div class="item"><b>${WEAPONS[w.key].name}</b><small>${weaponInfo(w.key)}</small>
           <button data-m="unequip" data-i="${i}" ${game.cargo.length >= MAX_CARGO ? 'disabled' : ''}>In den Frachtraum</button>
-          ${i > 0 ? `<button data-m="left" data-i="${i}" class="small">◀</button>` : ''}</div>`;
+          <div class="wrow"><button data-m="left" data-i="${i}" class="small" ${i === 0 ? 'disabled' : ''} data-tip="Nach vorne (Taste ${i})">◀</button><button data-m="right" data-i="${i}" class="small" ${i >= p.weapons.length - 1 ? 'disabled' : ''} data-tip="Nach hinten">▶</button>
+          <label class="deft" data-tip="Standardziel\nMit dem Knopf „Standardziele“ (Taste Z) feuern alle Waffen auf ihre gespeicherten Ziele.">Standardziel <select data-m="deft" data-i="${i}">${deftOptions(w.defTarget)}</select></label></div></div>`;
       });
       h += `</div><small>Slots: ${p.weapons.length}/${p.weaponSlots}</small><h3>Frachtraum (${game.cargo.length}/${MAX_CARGO})</h3><div class="wlist">`;
       game.cargo.forEach((k, i) => {
@@ -624,7 +656,9 @@ function openUpgrade() {
   const onAction = (a, el) => {
     if (a === 'close') { closeModal(); return; }
     if (a === 'tab') upgradeTab = el.dataset.t;
+    if ((a === 'reactor' || a === 'up') && !(game.atStore && !game.inCombat)) return;
     if (a === 'reactor') {
+      if (p.reactor >= 25) return;
       const c = reactorCost(p.reactor);
       if (game.scrap >= c) { game.scrap -= c; p.reactor++; Sfx.play('buy'); }
     }
@@ -644,8 +678,13 @@ function openUpgrade() {
     }
     if (a === 'left') {
       const i = +el.dataset.i;
-      [p.weapons[i - 1], p.weapons[i]] = [p.weapons[i], p.weapons[i - 1]];
+      if (i > 0) [p.weapons[i - 1], p.weapons[i]] = [p.weapons[i], p.weapons[i - 1]];
     }
+    if (a === 'right') {
+      const i = +el.dataset.i;
+      if (i < p.weapons.length - 1) [p.weapons[i + 1], p.weapons[i]] = [p.weapons[i], p.weapons[i + 1]];
+    }
+    if (a === 'deft') return;
     if (a === 'dismiss') {
       const c = game.crew.find(x => x.id === +el.dataset.id);
       if (c && playerCrew().length > 1) { c.dead = true; game.crew = game.crew.filter(x => !x.dead); game.selected = []; }
@@ -653,6 +692,11 @@ function openUpgrade() {
     render();
   };
   render();
+}
+
+function deftOptions(cur) {
+  const opts = [['', '– keins –'], ...['shields', 'weapons', 'pilot', 'engines', 'oxygen', 'medbay', 'teleporter', 'cloak', 'doors', 'sensors'].map(k => [k, SYSTEMS[k].name])];
+  return opts.map(([k, n]) => `<option value="${k}" ${k === (cur || '') ? 'selected' : ''}>${n}</option>`).join('');
 }
 
 // ---------- Bildschirme (Menüs) ----------
@@ -691,7 +735,7 @@ let hangarSel = 'aurora';
 const hangarVar = {};
 function showHangar() {
   if (!PLAYER_SHIPS[hangarSel] || !meta.ships[PLAYER_SHIPS[hangarSel].base]) hangarSel = 'aurora';
-  const dk = meta.lastDiff || 'normal';
+  const dk = normDiff(meta.lastDiff);
   let cards = '';
   for (const base of BASE_SHIPS) {
     const vars = Object.keys(PLAYER_SHIPS).filter(k => PLAYER_SHIPS[k].base === base).sort((x, y) => PLAYER_SHIPS[x].variant.localeCompare(PLAYER_SHIPS[y].variant));
@@ -724,7 +768,8 @@ function showHangar() {
       ${foot}
     </div>`;
   }
-  const dbtns = Object.keys(DIFFICULTIES).map(d => `<button class="dbtn ${d === dk ? 'hl' : ''}" data-s="diff" data-k="${d}" data-tip="${DIFFICULTIES[d].name}\n${DIFFICULTIES[d].desc}\nSternenstaub ×${DIFFICULTIES[d].dust}">${DIFFICULTIES[d].name}</button>`).join('');
+  const dv = normDiff(dk), dd = diffFor(dv);
+  const dbtns = `<div class="diffbox" data-tip="Schwierigkeit (1–10)\nHöher: stärkere Gegner, weniger Schrott, schnellere Flotte, höhere Preise – aber mehr Sternenstaub."><label>Schwierigkeit <b id="dval">${dd.name}</b> <small id="ddust">Sternenstaub ×${dd.dust.toFixed(1)}</small></label><input type="range" id="diffSlider" min="1" max="10" step="1" value="${dv}"></div>`;
   showScreen(`<div class="menu wide"><div class="mhead"><button data-s="back">Zurück</button><div><h1 class="small">Hangar</h1><div class="dust">✦ ${meta.dust} Sternenstaub</div><div class="hnote">Gesperrte Schiffe: mit Sternenstaub freischalten · zum Testen alles freischalten unter <b>Forschung → Testmodus</b></div></div>
     <div class="startcol"><div class="diffrow">${dbtns}</div><button data-s="start" class="hl startbtn">${icon('exit')} Mit ${PLAYER_SHIPS[hangarSel].name} starten</button></div></div>
     <div class="shipgrid">${cards}</div></div>`, (a, el) => {
@@ -736,9 +781,16 @@ function showHangar() {
       if (meta.ships[v.base] && (v.variant === 'A' || meta.variants[el.dataset.k])) hangarSel = el.dataset.k;
       showHangar();
     }
-    if (a === 'diff') { meta.lastDiff = el.dataset.k; saveMeta(); showHangar(); }
+
     if (a === 'buyship') { if (buyShip(el.dataset.k)) { hangarSel = el.dataset.k; Sfx.play('buy'); } showHangar(); }
-    if (a === 'start') startRun(hangarSel, meta.lastDiff || 'normal');
+    if (a === 'start') startRun(hangarSel, normDiff(meta.lastDiff));
+  });
+  const sl = document.getElementById('diffSlider');
+  if (sl) sl.addEventListener('input', () => {
+    meta.lastDiff = +sl.value; saveMeta();
+    const d = diffFor(+sl.value);
+    document.getElementById('dval').textContent = d.name;
+    document.getElementById('ddust').textContent = `Sternenstaub ×${d.dust.toFixed(1)}`;
   });
 }
 
@@ -796,6 +848,7 @@ const HELP_HTML = `
     <li><b>Energie</b>: Linksklick auf ein System gibt Reaktorenergie, Rechtsklick (oder Shift) nimmt sie weg.</li>
     <li><b>Waffen</b>: Klick auf eine Waffe schaltet sie ein, weiterer Klick wählt ein Ziel (Raum auf dem Feindschiff). Waffen feuern automatisch, sobald sie geladen sind. Rechtsklick: Waffe aus. Tasten <b>1–4</b>. Shift+Klick auf Ziel: direkt nächste Waffe zielen.</li>
     <li><b>Touch</b>: Tippen = Linksklick. Langes Drücken auf System, Waffe oder Crew = Rechtsklick (Energie weg, Waffe aus, Crew zur Auswahl hinzufügen). Langes Drücken auf dem Spielfeld zeigt Infos.</li>
+    <li><b>Standardziele</b>: Im Waffenfeld 📌 antippen speichert das aktuelle Ziel als Standard (oder im Schiffsmenü unter „Waffen“ festlegen). <b>Z</b> oder der Knopf „Standardziele“ richtet alle Waffen darauf aus. Die Reihenfolge der Waffen änderst du im Schiffsmenü.</li>
     <li><b>J</b>: Sternenkarte / Springen · <b>U</b>: Schiff aufrüsten · <b>C</b>: Tarnen · <b>T</b>: Entern</li>
   </ul>
   <h3>Kampf</h3><ul>
@@ -806,10 +859,13 @@ const HELP_HTML = `
     <li>Tötest du die gesamte feindliche Crew (per Teleporter), kaperst du das Schiff – mit besserer Beute.</li>
     <li>Verteidiger kämpfen auf dem eigenen Schiff 30 % stärker (Heimvorteil). Schicke mehrere Crewmitglieder gleichzeitig gegen Enterer.</li>
     <li>Ist der FTL-Antrieb geladen, kannst du jederzeit aus einem Kampf fliehen.</li>
+    <li>Feuern beendet die eigene Tarnung. Jede Hüllenbresche senkt die maximalen Rumpfpunkte um 2, bis sie geflickt ist.</li>
+    <li>Systeme und Reaktor lassen sich nur an Handelsposten aufrüsten. Läden erkennt ihr auf der Karte erst mit Sensoren Stufe 3 (oder Fernscanner).</li>
+    <li>Im letzten Sektor gibt es keine Verfolgerflotte mehr: Das Flaggschiff zieht bei jedem eurer Sprünge weiter und übernimmt Leuchtfeuer, auf denen Garnisonen zurückbleiben.</li>
     <li><b>Türen & Luftschleusen</b>: Klicke eine Tür an, um sie zu öffnen oder zu schließen. Luftschleusen an den Längsseiten entlüften einzelne Räume – so erstickst du Feuer und Enterer (Vorsicht: auch deine Crew). Jeder Raum hat eigenen Sauerstoff, der durch offene Türen ausgeglichen wird. Höhere Stufen des Türsystems machen Türen stabiler; Feinde müssen geschlossene Türen aufbrechen.</li>
   </ul>
   <h3>Völker</h3><ul>${Object.values(RACES).map(r => `<li><b style="color:${r.color}">${r.name}</b>: ${r.desc}</li>`).join('')}</ul>
-  <h3>Dauerhafter Fortschritt</h3><p>Am Ende jedes Fluges erhältst du Sternenstaub ✦. Damit erforschst du im Hauptmenü dauerhafte Verbesserungen, schaltest neue Schiffe und Völker frei. Jedes Schiff hat zwei weitere Varianten (B und C), die du über Quests freischaltest – die Aufgabe steht im Hangar. Der Schwierigkeitsgrad (Leicht/Normal/Schwer) verändert Gegner, Beute, Tempo der Flotte und den erhaltenen Sternenstaub.</p>`;
+  <h3>Dauerhafter Fortschritt</h3><p>Am Ende jedes Fluges erhältst du Sternenstaub ✦. Damit erforschst du im Hauptmenü dauerhafte Verbesserungen, schaltest neue Schiffe und Völker frei. Jedes Schiff hat zwei weitere Varianten (B und C), die du über Quests freischaltest – die Aufgabe steht im Hangar. Die Schwierigkeit (Regler 1–10 im Hangar) verändert Gegner, Beute, Preise, Tempo der Flotte und den erhaltenen Sternenstaub.</p>`;
 
 function showHelp(inGame) {
   if (inGame) {
@@ -848,7 +904,7 @@ function crewTip(c) {
   return `${c.name} (${c.R.name}${c.side === 'enemy' ? ', Feind' : ''})\nGesundheit ${Math.ceil(c.hp)}/${c.maxHp} · ${ACT_NAMES[c.action] || ''}\n${sk}\n${c.R.desc}`;
 }
 function nodeTip(n, ic, reach, behind, isCur) {
-  const names = { store: 'Laden', exit: 'Sektorausgang', boss: 'Flaggschiff der Hegemonie', combat: 'Feindliches Schiff', event: 'Ereignis', empty: 'Leeres Leuchtfeuer' };
+  const names = { conquered: 'Von der Hegemonie übernommen' + (n.garrison ? ' – Garnison!' : ''), store: 'Laden', exit: 'Sektorausgang', boss: 'Flaggschiff der Hegemonie', combat: 'Feindliches Schiff', event: 'Ereignis', empty: 'Leeres Leuchtfeuer' };
   let t = isCur ? 'Euer Standort' : n.visited ? 'Besucht: ' + (names[n.type] || 'Leuchtfeuer') : ic ? names[n.type] : 'Unbekanntes Leuchtfeuer';
   if (behind) t += '\nVon der Hegemonie-Flotte überrannt: Hier wartet ein Elite-Jäger!';
   if (reach) t += '\nKlicken zum Springen (1 Treibstoff).';

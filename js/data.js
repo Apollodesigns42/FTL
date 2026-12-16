@@ -310,13 +310,24 @@ const SECTOR_TYPES = {
 const MID_SECTORS = ['kryll', 'orun', 'maschinen', 'glut', 'handel', 'asteroid'];
 function curSec() { return SECTOR_TYPES[(typeof game !== 'undefined' && game.sectorKey) || 'grenz']; }
 
-// ---------- Schwierigkeitsgrade ----------
-const DIFFICULTIES = {
-  leicht:  { name: 'Leicht',  desc: 'Schwächere Gegner, mehr Schrott, die Flotte rückt langsamer vor. Weniger Sternenstaub.', off: -0.6, hull: 0.85, scrap: 1.25, front: 0.85, price: 0.9, dust: 0.7, startScrap: 30 },
-  normal:  { name: 'Normal',  desc: 'Die vorgesehene Erfahrung.', off: 0, hull: 1, scrap: 1, front: 1, price: 1, dust: 1, startScrap: 0 },
-  schwer:  { name: 'Schwer',  desc: 'Stärkere Gegner, weniger Schrott, die Flotte ist schneller. Mehr Sternenstaub.', off: 0.6, hull: 1.15, scrap: 0.85, front: 1.12, price: 1.1, dust: 1.4, startScrap: -10 },
-};
-function diff() { return DIFFICULTIES[(typeof game !== 'undefined' && game.diff) || 'normal']; }
+// ---------- Schwierigkeit (stufenlos 1–10) ----------
+const DIFF_NAMES = ['', 'Sehr leicht', 'Leicht', 'Leicht', 'Normal', 'Normal', 'Fordernd', 'Schwer', 'Schwer', 'Sehr schwer', 'Brutal'];
+function diffFor(L) {
+  L = clamp(Math.round(L || 5), 1, 10);
+  const d = L - 4;
+  return {
+    level: L, name: `${DIFF_NAMES[L]} (${L})`,
+    off: d * 0.3,             // Gegner wirken wie aus späteren Sektoren
+    hull: 1 + d * 0.06,       // Gegnerrumpf
+    scrap: 1 - d * 0.05,      // Beute
+    front: 1 + d * 0.03,      // Tempo der Flotte
+    price: 1 + d * 0.03,      // Ladenpreise
+    dust: 0.6 + 0.1 * L,      // Sternenstaub
+    startScrap: -d * 8,
+  };
+}
+function normDiff(v) { return typeof v === 'number' ? clamp(Math.round(v), 1, 10) : ({ leicht: 2, normal: 5, schwer: 7 }[v] || 5); }
+function diff() { return diffFor(normDiff(typeof game !== 'undefined' && game.diff)); }
 
 const ENEMY_NAMES = {
   Piraten: ['Piratenkutter', 'Piratenkorvette', 'Freibeuter-Jäger', 'Plünderbarke'],

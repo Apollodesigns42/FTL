@@ -387,3 +387,18 @@ button.warnbtn { background: linear-gradient(180deg, #2a6a9a, #144a70); border-c
 .wpn { flex: 0 1 140px; min-width: 100px; }
 #syspanel { flex: none; }
 #actionpanel { flex: none; }
+
+.hseg.lock { background: repeating-linear-gradient(45deg, #5a1a16 0 2px, #2a0a08 2px 4px); }
+.wpn { position: relative; }
+.wpin { position: absolute; right: 4px; bottom: 3px; font-size: 13px; opacity: .35; cursor: pointer; filter: grayscale(1); z-index: 2; padding: 2px; }
+.wpin.on { opacity: 1; filter: none; }
+.wpin:hover { opacity: .9; }
+.wrow { display: flex; gap: 4px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
+.deft { font-size: 12px; color: var(--dim); display: inline-flex; gap: 4px; align-items: center; margin-left: auto; }
+.deft select { font-family: inherit; font-size: 13px; background: #1a2740; color: var(--txt); border: 1px solid #4a6a9a; border-radius: 3px; padding: 2px 4px; }
+.wam { margin-right: 18px; }
+
+.diffbox { display: flex; flex-direction: column; gap: 2px; font-size: 13px; min-width: 260px; }
+.diffbox b { color: #ffd8a0; }
+.diffbox input[type=range] { width: 100%; accent-color: #5fc4ff; height: 22px; }
+button.sq.off { opacity: .45; text-decoration: line-through; }

@@ -66,7 +66,7 @@ function startRun(shipKey, diffKey) {
     sector: 1, cargo: [], modules: [], inCombat: false, targeting: null, teleMode: false,
     pendingReward: null, atStore: null, bgPlanet: null, recentEvents: [], toasts: [], jumping: false,
     stats: { kills: 0, crewKills: 0, jumps: 0, sectors: 1, captured: 0 },
-    shipKey, diff: diffKey || (meta.lastDiff || 'normal'), sectorKey: 'grenz', route: ['grenz'], exitOpts: null, bossPhase: 1, bossNode: null, questsDone: [],
+    shipKey, diff: normDiff(diffKey != null ? diffKey : meta.lastDiff), sectorKey: 'grenz', route: ['grenz'], exitOpts: null, bossPhase: 1, bossNode: null, questsDone: [],
   });
   const p = new Ship({
     side: 'player', name: def.name, cls: def.cls, layout: def.layout, mirror: !!def.mirror, color: def.color,
@@ -124,6 +124,13 @@ function clearEnemyCrew(ship) {
   for (const c of game.crew) if (c.side === 'enemy' && c.ship === ship) c.dead = true;
   game.crew = game.crew.filter(c => !c.dead);
 }
+// Feindliche Enterer verlassen das Spielerschiff (Kapitulation, Flucht)
+function recallBoarders() {
+  const list = game.crew.filter(c => !c.dead && c.side === 'enemy' && c.ship === game.player);
+  for (const c of list) { const p = crewScreenPos(c); spawnTeleport(p.x, p.y, '#ff7aa8'); c.dead = true; }
+  game.crew = game.crew.filter(c => !c.dead);
+  if (list.length) game.toast('Die feindlichen Enterer beamen zurück auf ihr Schiff.', 'good');
+}
 
 function leaveCombat() {
   const e = game.enemy;
@@ -156,6 +163,7 @@ function endCombat(kind, extra) {
     clearEnemyCrew(e);
     game.stats.kills++;
   } else {
+    if (kind === 'surrender' || kind === 'fled') recallBoarders();
     teleportBack(true);
     clearEnemyCrew(e);
     if (kind === 'captured') { game.stats.kills++; game.stats.captured++; }
@@ -175,7 +183,7 @@ function showReward(r) {
   let title = 'Sieg!', text = '';
   const fx = {};
   const s = game.sector;
-  const base = randInt(15, 24) + s * 9; // Schwierigkeit und Sektor wirken über scrapMult() in applyFx
+  const base = randInt(11, 18) + s * 6; // Schwierigkeit und Sektor wirken über scrapMult() in applyFx
   if (r.kind === 'fled') {
     title = 'Gegner entkommen';
     text = 'Das feindliche Schiff ist in den Hyperraum gesprungen.';
@@ -223,6 +231,23 @@ function checkQuests() {
   const b = meta.best[base] = meta.best[base] || { sector: 0, kills: 0, captured: 0, win: 0 };
   b.sector = Math.max(b.sector, r.sector); b.kills = Math.max(b.kills, r.kills); b.captured = Math.max(b.captured, r.captured); b.win = Math.max(b.win, r.win ? 1 : 0);
   saveMeta();
+}
+
+// ---------- Standardziele ----------
+function applyDefaultTargets() {
+  const p = game.player, e = game.enemy;
+  if (!e || e.dead || !game.inCombat) { game.toast('Kein Ziel in Reichweite.', ''); return; }
+  let n = 0;
+  p.weapons.forEach((w, i) => {
+    if (!w.defTarget) return;
+    const s = e.systems[w.defTarget];
+    const room = s ? s.room : (e.systems.shields || e.systems.weapons).room;
+    if (!w.powered) p.toggleWeapon(i, true);
+    if (w.powered) { w.target = room; n++; }
+  });
+  game.targeting = null;
+  if (n) { Sfx.play('click'); game.toast(`${n} Waffe(n) auf Standardziele ausgerichtet.`, 'good'); }
+  else game.toast('Keine Standardziele gespeichert – im Waffenfeld „📌“ antippen oder im Schiffsmenü festlegen.', '');
 }
 
 // ---------- Spielende ----------
@@ -435,60 +460,9 @@ function initInput() {
     if (k === 'j') uiJump();
     if (k === 'u') openUpgrade();
     if (k === 'f') game.speed = game.speed === 1 ? 2 : 1;
+    if (k === 'z') applyDefaultTargets();
   });
 }
-
-// ---------- Ton ----------
-const Sfx = {
-  ac: null, muted: false,
-  unlock() {
-    if (this.ac) return;
-    try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { this.ac = null; }
-  },
-  tone(f0, f1, dur, type, vol) {
-    const ac = this.ac;
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = type; o.frequency.setValueAtTime(f0, ac.currentTime);
-    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), ac.currentTime + dur);
-    g.gain.setValueAtTime(vol, ac.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
-    o.connect(g); g.connect(ac.destination);
-    o.start(); o.stop(ac.currentTime + dur);
-  },
-  noise(dur, vol, freq) {
-    const ac = this.ac;
-    const len = Math.floor(ac.sampleRate * dur);
-    const buf = ac.createBuffer(1, len, ac.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-    const src = ac.createBufferSource(); src.buffer = buf;
-    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq || 1200;
-    const g = ac.createGain(); g.gain.value = vol;
-    src.connect(f); f.connect(g); g.connect(ac.destination);
-    src.start();
-  },
-  play(kind) {
-    if (this.muted || !this.ac) return;
-    try {
-      switch (kind) {
-        case 'laser': case 'flak': this.tone(900, 200, 0.14, 'square', 0.04); break;
-        case 'ion': this.tone(300, 900, 0.2, 'sine', 0.06); break;
-        case 'missile': this.noise(0.35, 0.08, 700); break;
-        case 'beam': this.tone(160, 120, 0.6, 'sawtooth', 0.04); break;
-        case 'hit': this.noise(0.25, 0.12, 900); break;
-        case 'ionhit': this.tone(600, 200, 0.2, 'sine', 0.05); break;
-        case 'shield': this.tone(500, 900, 0.12, 'sine', 0.04); break;
-        case 'boom': this.noise(1.0, 0.25, 500); break;
-        case 'click': this.tone(1200, 1000, 0.04, 'square', 0.02); break;
-        case 'jump': this.tone(100, 1400, 0.8, 'sawtooth', 0.04); break;
-        case 'teleport': this.tone(400, 1600, 0.4, 'triangle', 0.05); break;
-        case 'cloak': this.tone(800, 200, 0.5, 'triangle', 0.05); break;
-        case 'alarm': this.tone(700, 500, 0.25, 'square', 0.03); setTimeout(() => this.tone(700, 500, 0.25, 'square', 0.03), 300); break;
-        case 'buy': this.tone(800, 1300, 0.12, 'triangle', 0.05); break;
-      }
-    } catch (e) { /* ignorieren */ }
-  },
-};
 
 window.addEventListener('load', () => {
   initRender(document.getElementById('view'));
