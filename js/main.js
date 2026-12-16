@@ -183,7 +183,7 @@ function showReward(r) {
   let title = 'Sieg!', text = '';
   const fx = {};
   const s = game.sector;
-  const base = randInt(11, 18) + s * 6; // Schwierigkeit und Sektor wirken über scrapMult() in applyFx
+  const base = randInt(12, 18) + s * 7; // Schwierigkeit und Sektor wirken über scrapMult() in applyFx
   if (r.kind === 'fled') {
     title = 'Gegner entkommen';
     text = 'Das feindliche Schiff ist in den Hyperraum gesprungen.';
@@ -194,8 +194,8 @@ function showReward(r) {
   } else {
     const mult = r.kind === 'captured' ? 1.5 : 1;
     fx.scrap = Math.round(base * mult * (e && e.elite ? 0.6 : 1));
-    if (chance(0.55)) fx.fuel = randInt(1, 2) + (r.kind === 'captured' ? 1 : 0);
-    if (chance(0.55)) fx.missiles = randInt(1, 3);
+    if (chance(0.6)) fx.fuel = randInt(1, 2) + (r.kind === 'captured' ? 1 : 0);
+    if (chance(0.65)) fx.missiles = randInt(1, 3);
     if (chance(r.kind === 'captured' ? 0.3 : 0.12)) fx.weapon = 'random';
     if (chance(r.kind === 'captured' ? 0.3 : 0.03) || (e && e.opts && e.opts.rewardCrew)) fx.crew = 'random';
     if (chance(0.04)) fx.module = 'random';

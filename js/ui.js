@@ -404,7 +404,7 @@ function renderMap() {
     <radialGradient id="ng"><stop offset="0" stop-color="#3a5070"/><stop offset="1" stop-color="#141c2a"/></radialGradient>
   </defs>`;
   if (m.frontX > 0) svg += `<rect x="0" y="0" width="${Math.min(MAP_W, m.frontX)}" height="${MAP_H}" fill="url(#fg)"/><rect x="0" y="0" width="${Math.min(MAP_W, m.frontX)}" height="${MAP_H}" fill="url(#hz)"/><line x1="${m.frontX}" y1="0" x2="${m.frontX}" y2="${MAP_H}" stroke="#ff4040" stroke-width="2" filter="url(#glow)"/>`;
-  const nextFront = m.frontX + FRONT_STEP;
+  const nextFront = m.frontX + FRONT_STEP * diff().front;
   svg += `<line x1="${nextFront}" y1="0" x2="${nextFront}" y2="${MAP_H}" stroke="#ff4040" stroke-opacity="0.45" stroke-dasharray="3 6"/>`;
   const drawn = new Set();
   for (const n of m.nodes) for (const l of n.links) {
@@ -444,7 +444,7 @@ function renderMap() {
   if (game.fuel <= 0) warn += '<div class="warn">Kein Treibstoff! Ihr könnt ein Notsignal senden und auf Hilfe hoffen.</div>';
   const atExit = cur.type === 'exit' && !inCombat;
   const html = `<h2>${icon('exit')} Sternenkarte – ${esc(curSec().name)}</h2>
-    <div class="maphead">${icon('fuel', 'inl')} Treibstoff: <b>${game.fuel}</b> · Jeder Sprung kostet 1 Treibstoff. ${m.final ? 'Das Flaggschiff (Totenkopf) zieht bei euren Sprüngen weiter und übernimmt Leuchtfeuer (Flaggen).' : 'Die rote Zone ist die heranrückende Hegemonie-Flotte (gestrichelt: nach dem nächsten Sprung).'} Läden sind erst mit Sensoren Stufe 3 sichtbar.</div>
+    <div class="maphead">${icon('fuel', 'inl')} Treibstoff: <b>${game.fuel}</b> · Jeder Sprung kostet 1 Treibstoff. ${m.final ? 'Das Flaggschiff (Totenkopf) zieht bei euren Sprüngen weiter und übernimmt Leuchtfeuer (Flaggen).' : 'Die rote Zone ist die heranrückende Hegemonie-Flotte (gestrichelt: nach dem nächsten Sprung).'} Läden sind erst mit Sensoren Stufe 3 sichtbar.${m.final ? '' : `<br>${icon('flag', 'inl')} ${esc(exploreText())}`}</div>
     ${warn}${svg}
     <div class="legend"><span>${icon('weapons')} Gegner</span><span>${icon('event')} Ereignis</span><span>${icon('store')} Laden</span><span>${icon('flag')} Übernommen</span><span>${icon('exit')} Sektorausgang</span><span>${icon('skull')} Flaggschiff</span><span class="dim">Unbekannte Leuchtfeuer: Sensoren 3 oder Fernscanner zeigen ihren Inhalt.</span></div>
     <div class="mapbtns">${atExit ? `<button data-m="next" class="hl">Nächster Sektor (1 ${icon('fuel', 'inl')})</button>` : ''}
@@ -485,10 +485,10 @@ function openStore(node) {
     h += `<div class="scol"><h3>Vorräte</h3>
       ${btn('fuel', price(3), '+1 Treibstoff')}
       ${btn('fuel5', price(14), '+5 Treibstoff')}
-      ${btn('missile', price(6), '+1 Rakete')}
-      ${btn('missile4', price(22), '+4 Raketen')}
-      <button data-m="sellmis" data-n="1" ${game.missiles < 1 ? 'disabled' : ''} data-tip="Rakete verkaufen\nDer Händler zahlt die Hälfte des Kaufpreises."><span>1 Rakete verkaufen</span><span class="price">+${Math.floor(price(6) / 2)} ${icon('scrap', 'inl')}</span></button>
-      <button data-m="sellmis" data-n="4" ${game.missiles < 4 ? 'disabled' : ''}><span>4 Raketen verkaufen</span><span class="price">+${Math.floor(price(6) / 2) * 4} ${icon('scrap', 'inl')}</span></button>
+      ${btn('missile', price(5), '+1 Rakete')}
+      ${btn('missile4', price(18), '+4 Raketen')}
+      <button data-m="sellmis" data-n="1" ${game.missiles < 1 ? 'disabled' : ''} data-tip="Rakete verkaufen\nDer Händler zahlt die Hälfte des Kaufpreises."><span>1 Rakete verkaufen</span><span class="price">+${Math.floor(price(5) / 2)} ${icon('scrap', 'inl')}</span></button>
+      <button data-m="sellmis" data-n="4" ${game.missiles < 4 ? 'disabled' : ''}><span>4 Raketen verkaufen</span><span class="price">+${Math.floor(price(5) / 2) * 4} ${icon('scrap', 'inl')}</span></button>
       <button data-m="sellfuel" ${game.fuel < 1 ? 'disabled' : ''} data-tip="Treibstoff verkaufen\nDer Händler zahlt die Hälfte des Kaufpreises."><span>1 Treibstoff verkaufen</span><span class="price">+${Math.max(1, Math.floor(price(3) / 2))} ${icon('scrap', 'inl')}</span></button>
       ${btn('hull', price(2), '+1 Rumpf', p.hull >= p.hullCap())}
       ${btn('hull5', price(9), '+5 Rumpf', p.hullCap() - p.hull < 5)}
@@ -536,7 +536,7 @@ function openStore(node) {
     }
     if (a === 'sellmis') {
       const n = Math.min(+el.dataset.n, game.missiles);
-      game.missiles -= n; game.scrap += Math.floor(price(6) / 2) * n;
+      game.missiles -= n; game.scrap += Math.floor(price(5) / 2) * n;
       Sfx.play('buy'); render(); return;
     }
     if (a === 'sellfuel') {
@@ -558,7 +558,7 @@ function openStore(node) {
     const id = el.dataset.id;
     const [type, key] = id.split(':');
     let cost = 0;
-    const simple = { fuel: 3, fuel5: 14, missile: 6, missile4: 22, hull: 2, hull5: 9, hullfull: 1 };
+    const simple = { fuel: 3, fuel5: 14, missile: 5, missile4: 18, hull: 2, hull5: 9 };
     if (simple[type]) cost = price(simple[type]);
     else if (type === 'sys') cost = price(SYSTEMS[key].install || 50);
     else if (type === 'wpn') cost = price(WEAPONS[key].price);
@@ -841,7 +841,7 @@ function showStats() {
 }
 
 const HELP_HTML = `
-  <h3>Ziel</h3><p>Fliehe durch 6 Sektoren vor der Hegemonie-Flotte und besiege im letzten Sektor ihr Flaggschiff – zweimal: Nach dem ersten Gefecht flieht es zu einem anderen Leuchtfeuer und stellt sich dort neu bemannt und schwerer bewaffnet. Jeder Sprung kostet Treibstoff, und die rote Flottenfront rückt mit jedem Sprung vor – trödle nicht! Am Ausgang jedes Sektors wählst du zwischen zwei Routen mit unterschiedlichem Charakter.</p>
+  <h3>Ziel</h3><p>Fliehe durch 6 Sektoren vor der Hegemonie-Flotte und besiege im letzten Sektor ihr Flaggschiff – zweimal: Nach dem ersten Gefecht flieht es zu einem anderen Leuchtfeuer und stellt sich dort neu bemannt und schwerer bewaffnet. Jeder Sprung kostet Treibstoff, und die rote Flottenfront rückt mit jedem Sprung vor. Erkunden lohnt sich trotzdem: Jedes Leuchtfeuer kann Beute bringen, Läden findest du oft erst unterwegs, und beim Sektorwechsel verkauft ihr die Kartendaten – je mehr Leuchtfeuer ihr besucht habt, desto mehr Schrott (ab 12 zusätzlich Treibstoff). Am Ausgang jedes Sektors wählst du zwischen zwei Routen mit unterschiedlichem Charakter.</p>
   <h3>Steuerung</h3><ul>
     <li><b>Leertaste</b>: Pause (Befehle gehen auch pausiert) · <b>F</b>: doppelte Geschwindigkeit</li>
     <li><b>Crew</b>: Linksklick wählt aus (Shift: mehrere, oder Rahmen ziehen). Dann Links- oder Rechtsklick auf einen Raum, um sie dorthin zu schicken.</li>
@@ -885,6 +885,7 @@ function showGameOver(win, reason, dust) {
       <div>Schiff</div><b>${esc(game.player ? game.player.name : '')}</b>
       <div>Erreichter Sektor</div><b>${game.sector}</b>
       <div>Sprünge</div><b>${s.jumps}</b>
+      <div>Erkundete Leuchtfeuer</div><b>${(s.explored || 0) + (game.map && !game.map.final ? exploredCount() : 0)}</b>
       <div>Zerstörte Schiffe</div><b>${s.kills}</b>
       <div>Gekaperte Schiffe</div><b>${s.captured}</b>
       <div>Besiegte Feinde</div><b>${s.crewKills}</b>

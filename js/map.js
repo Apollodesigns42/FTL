@@ -4,7 +4,7 @@
 // ======================================================================
 
 const MAP_W = 860, MAP_H = 420;
-const FRONT_STEP = 62;
+const FRONT_STEP = 58;
 
 function genSector(idx) {
   const nodes = [];
@@ -150,10 +150,33 @@ function arriveAt(n) {
       });
       break;
     }
-    default:
-      showEvent({ title: 'Leuchtfeuer', text: pick(EMPTY_TEXTS), choices: [{ t: 'Weiter', fn: closeModal }] });
+    default: {
+      // Auch ruhige Leuchtfeuer lohnen sich manchmal
+      const r = Math.random();
+      let fx = null, extra = '';
+      if (r < 0.25) { fx = { scrap: [6, 14] }; extra = 'Eure Sensoren orten treibende Trümmer – ihr sammelt sie ein.'; }
+      else if (r < 0.40) { fx = { fuel: 1 }; extra = 'In einer verlassenen Tankboje findet ihr noch einen Rest Treibstoff.'; }
+      else if (r < 0.50) { fx = { missiles: randInt(1, 2) }; extra = 'Ein Munitionscontainer treibt im All – noch versiegelt.'; }
+      const sum = fx ? applyFx(fx) : [];
+      showEvent({ title: 'Leuchtfeuer', text: pick(EMPTY_TEXTS) + (fx ? '\n\n' + extra + '\n\n' + sum.join('\n') : ''), choices: [{ t: 'Weiter', fn: closeModal }] });
+    }
   }
   if (n.type === 'store') game.atStore = n;
+}
+
+// Erkundungsbonus: Kartendaten jedes besuchten Leuchtfeuers werden beim Sektorwechsel verkauft
+function exploredCount() {
+  const m = game.map;
+  return m.nodes.filter(n => n.visited && n.id !== 0 && n.id !== m.exit).length;
+}
+const MAP_FULL = 12;
+function exploreBonus() {
+  const n = exploredCount();
+  return { n, scrap: Math.round(n * 3 * scrapMult() * (1 + 0.1 * (game.sector - 1))), fuel: n >= MAP_FULL ? 2 : 0 };
+}
+function exploreText() {
+  const b = exploreBonus();
+  return `Kartendaten: ${b.n} Leuchtfeuer erkundet → +${b.scrap} ⚙ beim Sprung${b.fuel ? ` und +${b.fuel} ⛽ für die vollständige Kartierung` : ` (ab ${MAP_FULL} erkundeten zusätzlich +2 ⛽)`}.`;
 }
 
 function exitOptions() {
@@ -178,7 +201,7 @@ function offerExit() {
   choices.push({ t: 'Noch hierbleiben', fn: closeModal });
   showEvent({
     title: 'Sektorausgang',
-    text: `Das Ausgangsleuchtfeuer von ${curSec().name}. ${opts.length > 1 ? 'Eure Navigatorin hat zwei mögliche Subraumrouten berechnet. Wohin geht es weiter?' : 'Von hier führt nur noch eine Route in den Kernraum der Hegemonie.'}`,
+    text: `Das Ausgangsleuchtfeuer von ${curSec().name}. ${opts.length > 1 ? 'Eure Navigatorin hat zwei mögliche Subraumrouten berechnet. Wohin geht es weiter?' : 'Von hier führt nur noch eine Route in den Kernraum der Hegemonie.'}\n\n${exploreText()}`,
     choices,
   });
 }
@@ -188,6 +211,9 @@ function nextSector(key) {
   key = key || exitOptions()[0];
   closeModal();
   game.fuel--;
+  const eb = exploreBonus();
+  game.scrap += eb.scrap; game.fuel += eb.fuel;
+  game.stats.explored = (game.stats.explored || 0) + eb.n;
   game.sector++;
   game.sectorKey = key;
   (game.route = game.route || []).push(key);
@@ -200,9 +226,10 @@ function nextSector(key) {
   setTimeout(() => {
     showEvent({
       title: curSec().name,
-      text: curSec().final
+      text: (curSec().final
         ? 'Der Kernraum der Hegemonie. Hier gibt es keine Verfolgerflotte mehr – stattdessen zieht das Flaggschiff „Unerbittlich“ von Leuchtfeuer zu Leuchtfeuer und übernimmt eines nach dem anderen: Läden verschwinden, Garnisonen bleiben zurück. Seine Position ist auf der Sternenkarte markiert. Stellt es, bevor es den ganzen Sektor kontrolliert!'
-        : `Ihr erreicht Sektor ${game.sector}: ${curSec().name}. ${curSec().desc} Die Hegemonie-Flotte ist euch dicht auf den Fersen.`,
+        : `Ihr erreicht Sektor ${game.sector}: ${curSec().name}. ${curSec().desc} Die Hegemonie-Flotte ist euch dicht auf den Fersen.`)
+        + (eb.n ? `\n\nDie Kartendaten von ${eb.n} erkundeten Leuchtfeuern bringen +${eb.scrap} ⚙${eb.fuel ? ` und +${eb.fuel} ⛽` : ''}.` : ''),
       choices: [{ t: 'Weiter', fn: closeModal }],
     });
   }, 700);

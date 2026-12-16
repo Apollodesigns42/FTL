@@ -181,10 +181,10 @@ const LAYOUTS = {
 // ---------- Spielerschiffe ----------
 const PLAYER_SHIPS = {
   aurora: {
-    name: 'Aurora', cls: 'Forschungskreuzer', layout: 'A', color: '#4f7fd6', hull: 32, reactor: 9, cost: 0,
+    name: 'Aurora', cls: 'Forschungskreuzer', layout: 'A', color: '#4f7fd6', hull: 32, reactor: 10, cost: 0,
     systems: { shields: 2, engines: 2, weapons: 3, oxygen: 1, medbay: 1, pilot: 1, sensors: 1, doors: 1 },
     weapons: ['pulse2', 'dart'], crew: [['mensch', 'pilot'], ['mensch', 'engines'], ['kryll', 'weapons']],
-    missiles: 8, fuel: 16, scrap: 50, desc: 'Ausgewogenes Allzweckschiff mit Laser und Raketen.'
+    missiles: 10, fuel: 16, scrap: 50, desc: 'Ausgewogenes Allzweckschiff mit Laser und Raketen.'
   },
   bastion: {
     name: 'Bastion', cls: 'Schwerer Geleitkreuzer', layout: 'B', color: '#8a96a0', hull: 34, reactor: 9, cost: 120,
@@ -317,7 +317,7 @@ function diffFor(L) {
   const d = L - 4;
   return {
     level: L, name: `${DIFF_NAMES[L]} (${L})`,
-    off: d * 0.3,             // Gegner wirken wie aus späteren Sektoren
+    off: d * 0.25,            // Gegner wirken wie aus späteren Sektoren
     hull: 1 + d * 0.06,       // Gegnerrumpf
     scrap: 1 - d * 0.05,      // Beute
     front: 1 + d * 0.03,      // Tempo der Flotte
